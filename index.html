@@ -1,0 +1,2017 @@
+<!doctype html>
+<html lang="en-CA">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Cheque-Mate</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500;600&family=Pixelify+Sans:wght@500;700&family=Quicksand:wght@500;600;700&display=swap">
+<style>
+/* One look on purpose: a night on the mountain. The dialogue panel's dark plum is the surface for everything. */
+:root {
+  color-scheme: dark;
+  --u: 3px;
+  --night: #070a22; --panel: #1d1518; --panel2: #2a1f24; --edge: #4a3a40;
+  --ink: #f0ebe6; --ink2: #c5bbb6; --ink3: #94888a;
+  --cyan: #7fe4f0; --gold: #ffc93c; --hot: #ff5d6c; --pine: #33c79c;
+  --display: "Pixelify Sans", "Trebuchet MS", sans-serif;
+  --body: "Quicksand", "Trebuchet MS", system-ui, sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, Menlo, monospace;
+}
+html, body { height: 100%; margin: 0; }
+body { background: var(--night); color: var(--ink); font-family: var(--body); font-weight: 600; overflow-x: hidden; }
+button, input, select { font: inherit; }
+button { cursor: pointer; }
+:focus-visible { outline: 3px solid var(--cyan); outline-offset: 2px; }
+[hidden] { display: none !important; }
+
+#app { min-height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+#stage { position: relative; max-width: 100%; }
+body:not(.narrow) #stage { width: 100vw; max-width: none; height: 100vh; height: 100dvh; }
+body:not(.narrow) #game { height: 100%; aspect-ratio: auto; }
+body:not(.narrow):not(.paying) { overflow: hidden; }
+#game { display: block; width: 100%; aspect-ratio: 320 / 176; image-rendering: pixelated; background: #05060f; }
+
+/* Dialogue box */
+#dialog { position: absolute; left: 4.6%; right: 4.6%; top: 4.2%; color: var(--ink); cursor: pointer; z-index: 5; }
+.panel { position: relative; display: grid; grid-template-columns: calc(var(--u) * 37) 1fr; align-items: center; gap: calc(var(--u) * 7);
+  min-height: calc(var(--u) * 44); padding: calc(var(--u) * 5) calc(var(--u) * 7);
+  background: linear-gradient(128deg, transparent 49.8%, #ffffff0a 50%, transparent 50.3%) 0 0 / 46% 100%, linear-gradient(128deg, transparent 49.8%, #ffffff08 50%, transparent 50.2%) 100% 0 / 30% 100%, var(--panel);
+  box-shadow: 0 0 0 calc(var(--u) * .6) #120c0e; }
+#dialog[data-side="right"] .panel { grid-template-columns: 1fr calc(var(--u) * 37); }
+#dialog[data-side="right"] #portrait { order: 2; }
+#portrait { width: calc(var(--u) * 37); aspect-ratio: 1; overflow: hidden; }
+#portrait svg { display: block; width: 100%; height: 100%; }
+#portrait.bump { animation: bump .22s steps(4); }
+@keyframes bump { 40% { transform: translateY(calc(var(--u) * -1.6)); } }
+.say { min-width: 0; }
+#who { font-weight: 700; font-size: max(13px, calc(var(--u) * 4.8)); color: var(--gold); letter-spacing: .02em; margin-bottom: calc(var(--u) * 1); }
+#line { font-weight: 700; font-size: max(16px, calc(var(--u) * 6.6)); line-height: 1.34; margin: 0; }
+.ch { opacity: 0; } .ch.on { opacity: 1; }
+.ch.key { color: var(--cyan); } .ch.num { color: var(--gold); }
+#caret { position: absolute; right: calc(var(--u) * 7); bottom: calc(var(--u) * 4); width: 0; height: 0; border: calc(var(--u) * 2.2) solid transparent; border-top-color: #fff; border-bottom: 0; animation: blink 1s steps(2) infinite; }
+#dialog[data-side="right"] #caret { right: auto; left: calc(var(--u) * 7); }
+@keyframes blink { 50% { transform: translateY(calc(var(--u) * 1)); } }
+.orn { position: absolute; width: calc(var(--u) * 15); height: calc(var(--u) * 15); color: var(--edge); pointer-events: none; }
+.orn.tl { left: calc(var(--u) * -3); top: calc(var(--u) * -3); }
+.orn.tr { right: calc(var(--u) * -3); top: calc(var(--u) * -3); transform: scaleX(-1); }
+.orn.bl { left: calc(var(--u) * -3); bottom: calc(var(--u) * -3); transform: scaleY(-1); }
+.orn.br { right: calc(var(--u) * -3); bottom: calc(var(--u) * -3); transform: scale(-1); }
+.orn.top { left: 50%; top: calc(var(--u) * -4); margin-left: calc(var(--u) * -11); width: calc(var(--u) * 22); height: calc(var(--u) * 9); }
+#choices { display: grid; gap: calc(var(--u) * 1.6); margin-top: calc(var(--u) * 3); }
+#choices.grid { grid-template-columns: 1fr 1fr; }
+.asking:not(.narrow) #dialog { bottom: 2.5%; pointer-events: none; }
+.asking:not(.narrow) #dialog > * { pointer-events: auto; }
+.asking:not(.narrow) #choices { position: absolute; left: 0; right: 0; bottom: 0; margin: 0; }
+#choices button { display: flex; align-items: center; gap: calc(var(--u) * 3); text-align: left; min-height: 44px; padding: calc(var(--u) * 2.2) calc(var(--u) * 4); color: var(--ink); background: var(--panel); border: calc(var(--u) * .5) solid var(--edge); font-weight: 700; font-size: max(14px, calc(var(--u) * 5.2)); line-height: 1.2; }
+#choices button:hover, #choices button:focus { background: var(--panel2); border-color: var(--cyan); }
+kbd { font-family: var(--mono); color: var(--gold); font-size: .9em; }
+
+/* Climb HUD */
+#hud { position: absolute; left: 2%; top: 2.2%; right: 2%; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; font-size: max(12px, calc(var(--u) * 4.4)); text-shadow: 0 1px 0 #000, 0 0 6px #000; z-index: 3; pointer-events: none; }
+.dlg-on:not(.narrow) #hud { top: auto; bottom: 2%; }
+.dlg-on.asking:not(.narrow) #hud { top: calc(4.2% + var(--u) * 58); bottom: auto; right: 34%; }
+.dlg-on.asking:not(.narrow) #hud button { display: none; }
+#hud button { pointer-events: auto; }
+#place { font-weight: 700; color: #fff; font-size: 1.1em; }
+.stat b { color: var(--gold); } .stat.jar b { color: #9ff2c8; }
+#hearts { display: flex; gap: 3px; }
+#hearts i { width: max(11px, calc(var(--u) * 4.4)); aspect-ratio: 1; background: var(--hot); clip-path: polygon(0 25%, 25% 0, 50% 18%, 75% 0, 100% 25%, 100% 55%, 50% 100%, 0 55%); }
+#hearts i.lost { background: #ffffff30; }
+.grow { flex: 1; }
+.chip { color: var(--ink); background: #0008; border: 1px solid #fff4; padding: 2px 8px; font-weight: 700; font-size: max(12px, calc(var(--u) * 3.6)); min-height: 28px; }
+#hint { position: absolute; left: 50%; bottom: 5%; transform: translateX(-50%); max-width: 84%; text-align: center; padding: .3em .8em; background: #000a; color: #fff; font-size: max(12px, calc(var(--u) * 4.6)); z-index: 2; pointer-events: none; }
+.dlg-on #hint { display: none; }
+#skip { position: absolute; right: 2%; bottom: 13%; z-index: 4; }
+#toEasy { position: absolute; right: 2%; bottom: 21%; z-index: 4; }
+.pick { margin: 0; font-size: max(15px, calc(var(--u) * 5.2)); color: var(--ink2); }
+#banner { position: absolute; inset: 0; display: grid; place-items: center; z-index: 6; pointer-events: none; font-family: var(--display); font-weight: 700; font-size: calc(var(--u) * 27); color: var(--gold); text-shadow: 0 calc(var(--u) * 1) 0 #7a4a10, 0 0 calc(var(--u) * 7) #000; animation: slam .4s steps(5); }
+@keyframes slam { from { transform: scale(2); opacity: 0; } }
+
+/* Title and ending */
+.over { position: absolute; inset: 0; display: flex; flex-direction: column; z-index: 4; }
+#title { align-items: flex-start; padding: 5% 6%; box-sizing: border-box; }
+#title h1 { margin: 0; font-family: var(--display); font-weight: 700; font-size: calc(var(--u) * 29); line-height: .95; color: #fff; text-shadow: 0 calc(var(--u) * .9) 0 #2238a8; }
+#title h1 span { color: var(--gold); text-shadow: 0 calc(var(--u) * .9) 0 #7a4a10; }
+#title .tag { margin: calc(var(--u) * 2) 0 calc(var(--u) * 5); font-size: max(14px, calc(var(--u) * 6)); color: var(--cyan); }
+.menu { display: flex; flex-direction: column; align-items: stretch; gap: calc(var(--u) * 2); }
+.menu button, .btn { min-height: 44px; padding: .4em 1em; background: var(--panel); color: var(--ink); border: 2px solid var(--edge); font-weight: 700; text-align: left; font-size: max(15px, calc(var(--u) * 5.2)); }
+.menu button:hover, .menu button:focus-visible, .btn:hover { border-color: var(--gold); color: #fff; }
+.menu small { display: block; color: var(--ink2); font-size: .72em; font-weight: 600; }
+#end { align-items: center; justify-content: center; background: #05060fcc; text-align: center; padding: 16px; box-sizing: border-box; }
+#end h2 { font-family: var(--display); font-size: max(30px, calc(var(--u) * 19)); margin: 0; color: var(--gold); }
+#end p { margin: .3em 0; font-size: max(15px, calc(var(--u) * 5.4)); }
+.endstats { display: flex; gap: 28px; justify-content: center; margin: 12px 0; flex-wrap: wrap; }
+.endstats b { display: block; font-family: var(--display); font-size: max(26px, calc(var(--u) * 13)); color: #fff; }
+.endstats span { color: var(--ink2); font-size: max(13px, calc(var(--u) * 4)); }
+.row { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; }
+
+/* Touch pad */
+#touch { display: none; }
+@media (pointer: coarse) {
+  .in-climb #touch { display: flex; }
+  body:not(.narrow) #touch { position: fixed; left: 0; right: 0; bottom: 0; z-index: 8; pointer-events: none; }
+  body:not(.narrow) #touch button { pointer-events: auto; opacity: .65; }
+  .dlg-on:not(.narrow) #touch { display: none; }
+}
+#touch { width: 100%; justify-content: space-between; align-items: center; padding: 10px max(16px, env(safe-area-inset-right, 0px)) 14px max(16px, env(safe-area-inset-left, 0px)); box-sizing: border-box; gap: 12px; touch-action: none; user-select: none; -webkit-user-select: none; }
+#touch div { display: flex; gap: 8px; }
+#touch button { width: 58px; height: 58px; background: var(--panel); color: var(--ink); border: 2px solid var(--edge); font-weight: 700; font-size: 14px; touch-action: none; }
+#touch button:active { background: var(--panel2); border-color: var(--cyan); }
+
+/* On phones the dialogue sits under the picture so the text stays readable. */
+.narrow #app { justify-content: flex-start; }
+.narrow #dialog { position: static; padding: 10px 12px 0; }
+.narrow .panel { grid-template-columns: 74px 1fr; gap: 12px; padding: 12px; min-height: 0; }
+.narrow #dialog[data-side="right"] .panel { grid-template-columns: 1fr 74px; }
+.narrow #portrait { width: 74px; }
+.narrow #line { font-size: 16px; }
+.narrow .orn { display: none; }
+.narrow #choices.grid { grid-template-columns: 1fr; margin-top: 8px; }
+.narrow #title { padding: 3% 16px; justify-content: flex-start; position: static; background: var(--night); }
+.narrow #title h1 { font-size: 44px; }
+.narrow #title .tag { margin: 4px 0 12px; font-size: 15px; }
+.narrow #end { position: fixed; }
+
+/* Paycheque mode */
+#pay { width: 100%; box-sizing: border-box; padding-block: 18px 60px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+.wrap { max-width: 980px; margin: 0 auto; display: grid; gap: 26px; }
+.payhead { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; justify-content: space-between; }
+.payhead h1 { margin: 0; font-family: var(--display); font-size: 34px; line-height: 1; }
+.payhead h1 span { color: var(--gold); }
+.lou { display: grid; grid-template-columns: 76px 1fr; gap: 14px; align-items: center; background: var(--panel); padding: 12px 16px; }
+.lou .pic { width: 76px; height: 76px; overflow: hidden; }
+.lou p { margin: 0; font-size: 18px; font-weight: 700; line-height: 1.35; max-width: 68ch; }
+.lou em { font-style: normal; color: var(--cyan); }
+section.block { display: grid; gap: 14px; }
+section.block > h2 { font-family: var(--display); font-weight: 700; font-size: 26px; margin: 0; }
+section.block > p { margin: 0; max-width: 68ch; color: var(--ink2); line-height: 1.5; }
+.two { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 18px; align-items: start; }
+.card { background: var(--panel); padding: 16px; min-width: 0; }
+form { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; align-items: end; }
+label { display: grid; gap: 4px; font-size: 14px; color: var(--ink2); min-width: 0; }
+label.full, .full { grid-column: 1 / -1; }
+input[type=text], input[type=number], select { width: 100%; box-sizing: border-box; min-height: 42px; padding: 6px 10px; background: #0f0b0d; color: var(--ink); border: 1px solid var(--edge); font-weight: 600; }
+label.check { display: flex; align-items: center; gap: 8px; min-height: 42px; }
+input[type=checkbox] { width: 20px; height: 20px; accent-color: var(--pine); }
+input[type=range] { width: 100%; accent-color: var(--gold); min-height: 28px; }
+details { grid-column: 1 / -1; color: var(--ink2); font-size: 14px; }
+details summary { cursor: pointer; min-height: 28px; font-weight: 700; color: var(--ink); }
+.minis { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 8px; margin-top: 8px; }
+.err { color: #ff9aa4; font-size: 14px; margin: 0; grid-column: 1 / -1; }
+.btns { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 8px; }
+.btn { font-size: 15px; border-color: var(--edge); background: var(--panel2); text-align: center; }
+.btn.go { background: var(--gold); color: #2a1a06; border-color: var(--gold); }
+.btn.go:hover { color: #000; }
+.note { font-size: 14px; color: var(--ink2); margin: 0; line-height: 1.5; }
+.stub { background: #efe7d6; color: #2b2019; padding: 16px; display: grid; gap: 10px; font-family: var(--mono); font-size: 14px; }
+.stub h3 { font-family: var(--body); font-size: 20px; font-weight: 700; margin: 0; }
+.stub .tag { font-family: var(--body); display: inline-block; padding: 1px 8px; background: #2b2019; color: #efe7d6; font-size: 12px; font-weight: 700; }
+.stub .meta { margin: 0; font-size: 13px; }
+.stubcols { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+table { width: 100%; border-collapse: collapse; }
+th { text-align: left; font-weight: 500; padding: 3px 0; }
+td { text-align: right; padding: 3px 0; font-variant-numeric: tabular-nums; }
+tr.sum th, tr.sum td { font-weight: 600; border-top: 2px solid #2b2019; }
+.big { font-size: 22px; font-weight: 700; margin: 0; }
+.bar { display: flex; gap: 2px; height: 26px; }
+.seg { min-width: 3px; }
+.seg:first-child { border-radius: 4px 0 0 4px; } .seg:last-child { border-radius: 0 4px 4px 0; }
+.legend { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px 18px; }
+.legend li { display: grid; grid-template-columns: 12px 1fr; gap: 10px; min-width: 0; }
+.legend i { width: 12px; height: 12px; border-radius: 3px; margin-top: 4px; }
+.legend p { margin: 2px 0 0; font-size: 14px; color: var(--ink2); line-height: 1.4; font-weight: 500; }
+.amt { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+#savedChart { display: flex; align-items: flex-end; gap: 6px; height: 110px; border-bottom: 1px solid var(--edge); }
+.col { flex: 1; height: 100%; display: flex; align-items: flex-end; max-width: 52px; }
+.col i { display: block; width: 100%; background: #3987e5; border-radius: 4px 4px 0 0; }
+.saved { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.saved li { display: flex; justify-content: space-between; gap: 10px; align-items: center; flex-wrap: wrap; }
+.link { background: none; border: 0; color: var(--cyan); padding: 4px 0; min-height: 32px; text-align: left; text-decoration: underline; font-weight: 600; font-size: 15px; }
+.link.dim { color: var(--ink2); }
+.ctrl { display: grid; gap: 2px; }
+.ctrl span.v { color: var(--gold); font-weight: 700; font-family: var(--mono); font-size: 14px; }
+.ctrl .top { display: flex; justify-content: space-between; gap: 8px; color: var(--ink2); font-size: 14px; flex-wrap: wrap; }
+.result { font-family: var(--display); font-size: 42px; color: #fff; line-height: 1; margin: 0; }
+.stack { display: grid; gap: 12px; align-content: start; }
+#growthChart { display: block; width: 100%; height: auto; touch-action: pan-y; }
+.gridl { stroke: #ffffff17; } .axis { fill: var(--ink2); font-size: 13px; font-family: var(--mono); }
+.cross { stroke: #fff; stroke-width: 1; }
+.scale { height: 16px; border-radius: 4px; background: #0f0b0d; overflow: hidden; }
+#cFill { height: 100%; background: var(--gold); }
+.ruler { display: flex; justify-content: space-between; font-family: var(--mono); color: var(--ink2); font-size: 13px; }
+.tips { margin: 0; padding-left: 20px; display: grid; gap: 8px; line-height: 1.45; max-width: 68ch; font-weight: 500; }
+.tips b { color: var(--ink); }
+#tip { position: fixed; z-index: 30; background: #0d090b; color: var(--ink); border: 1px solid var(--edge); padding: 6px 10px; font-size: 13px; font-family: var(--mono); pointer-events: none; line-height: 1.4; }
+#tip b { display: block; font-family: var(--body); }
+.sources { font-size: 14px; color: var(--ink2); line-height: 1.6; max-width: 72ch; }
+.sources a { color: var(--cyan); }
+@media (max-width: 760px) {
+  .two, form { grid-template-columns: minmax(0, 1fr); }
+  .stubcols { grid-template-columns: minmax(0, 1fr); }
+  .lou { grid-template-columns: 60px 1fr; } .lou .pic { width: 60px; height: 60px; } .lou p { font-size: 16px; }
+  .result { font-size: 36px; }
+}
+@media (prefers-reduced-motion: reduce) { #portrait.bump, #caret, #banner { animation: none; } }
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="stage">
+    <canvas id="game" width="320" height="176" aria-label="Game view"></canvas>
+
+    <div id="hud" hidden>
+      <span id="place"></span>
+      <span id="hearts" role="img" hidden></span>
+      <span class="stat">Coins <b id="coins">0</b></span>
+      <span class="stat jar">Piggy jar <b id="piggy">0</b></span>
+      <span class="grow"></span>
+      <button class="chip" id="btnKeys" type="button">Controls</button>
+      <button class="chip" id="mute" type="button">Sound on</button>
+      <button class="chip" id="btnFull" type="button">Full screen</button>
+      <button class="chip" id="btnMenu" type="button">Save and quit</button>
+    </div>
+
+    <div id="hint" hidden></div>
+    <button class="chip" id="skip" type="button" hidden>Skip this room</button>
+    <button class="chip" id="toEasy" type="button" hidden>Switch to Easy</button>
+    <div id="banner" hidden>CHEQUE-MATE!</div>
+
+    <div id="dialog" hidden aria-live="polite">
+      <div class="panel">
+        <svg class="orn tl" viewBox="0 0 30 30"><path d="M3 27V9q0-6 6-6h18M9 12q0-3 3-3h3v3" fill="none" stroke="currentColor" stroke-width="3"/></svg>
+        <svg class="orn tr" viewBox="0 0 30 30"><path d="M3 27V9q0-6 6-6h18M9 12q0-3 3-3h3v3" fill="none" stroke="currentColor" stroke-width="3"/></svg>
+        <svg class="orn bl" viewBox="0 0 30 30"><path d="M3 27V9q0-6 6-6h18M9 12q0-3 3-3h3v3" fill="none" stroke="currentColor" stroke-width="3"/></svg>
+        <svg class="orn br" viewBox="0 0 30 30"><path d="M3 27V9q0-6 6-6h18M9 12q0-3 3-3h3v3" fill="none" stroke="currentColor" stroke-width="3"/></svg>
+        <svg class="orn top" viewBox="0 0 44 18"><path d="M3 9q5-6 11-3l8 5 8-5q6-3 11 3-5 6-11 3l-8-5-8 5q-6 3-11-3z" fill="none" stroke="currentColor" stroke-width="3"/></svg>
+        <div id="portrait"></div>
+        <div class="say"><div id="who"></div><p id="line"></p></div>
+        <i id="caret" hidden></i>
+      </div>
+      <div id="choices" hidden></div>
+    </div>
+
+    <div id="title" class="over">
+      <h1>Cheque<span>-Mate</span></h1>
+      <p class="tag">Money made Simple</p>
+      <div class="menu" id="mainMenu">
+        <button id="btnContinue" type="button" hidden>Continue the climb</button>
+        <button id="btnStart" type="button">Elementary mode<small>Climb Mount Moolah and beat three money monsters</small></button>
+        <button id="btnPay" type="button">Paycheque mode<small>Read your pay stub for high school jobs</small></button>
+      </div>
+      <div class="menu" id="levelMenu" hidden>
+        <p class="pick">How hard should the climb be?</p>
+        <button id="btnEasy" type="button">Easy<small>2 dashes in the air, restart closer, 7 hearts, fewer attacks</small></button>
+        <button id="btnHard" type="button">Hard<small>The full parkour challenge with 5 hearts</small></button>
+        <button id="btnLevelBack" type="button">Back</button>
+      </div>
+    </div>
+
+    <div id="end" class="over" hidden>
+      <h2 id="endRank">Cheque Master</h2>
+      <p id="endRight"></p>
+      <div class="endstats">
+        <div><b id="endPct">0%</b><span>Accuracy</span></div>
+        <div><b id="endCoins">0</b><span>Coins kept</span></div>
+        <div><b id="endDeaths">0</b><span>Falls</span></div>
+      </div>
+      <div class="row">
+        <button class="btn" id="btnEndPay" type="button">Try Paycheque mode</button>
+        <button class="btn" id="btnEndMenu" type="button">Back to title</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="touch" aria-label="Touch controls">
+    <div><button data-pad="left" type="button" aria-label="Move left">Left</button><button data-pad="right" type="button" aria-label="Move right">Right</button><button data-pad="up" type="button" aria-label="Aim up">Up</button></div>
+    <div><button data-pad="dash" type="button">Dash</button><button data-pad="jump" type="button">Jump</button></div>
+  </div>
+
+  <main id="pay" hidden>
+    <div class="wrap">
+      <header class="payhead">
+        <h1>Cheque<span>-Mate</span> paycheques</h1>
+        <button class="btn" id="btnBack" type="button">Back to title</button>
+      </header>
+
+      <div class="lou"><div class="pic" id="payLou"></div><p>Your first pay stub is full of odd little lines. Let's work out <em>where your money went</em>, what to do with what's left, and how to get ready for credit.</p></div>
+
+      <section class="block" aria-labelledby="h-stub">
+        <h2 id="h-stub">Your pay stub</h2>
+        <p>Enter your pay, or roll a random stub if you don't have a job yet. A sample is loaded to start.</p>
+        <div class="two">
+          <div class="card">
+            <form id="payForm">
+              <label class="full" for="pfJob">Job name<input id="pfJob" type="text" maxlength="40" autocomplete="off"></label>
+              <label for="pfFreq">Paid how often?<select id="pfFreq"><option value="weekly">Weekly</option><option value="biweekly">Every 2 weeks</option><option value="semimonthly">Twice a month</option><option value="monthly">Monthly</option></select></label>
+              <label for="pfAge">Your age<select id="pfAge"><option value="under">Under 18</option><option value="over">18 or older</option></select></label>
+              <label for="pfHours">How many hours do you work a week?<input id="pfHours" type="number" min="0" step="0.25" inputmode="decimal"></label>
+              <label for="pfWage">Hourly pay ($)<input id="pfWage" type="number" min="0" step="0.01" inputmode="decimal"></label>
+              <label class="check full" for="pfVac"><input id="pfVac" type="checkbox">Vacation pay is added to each cheque (4%)</label>
+              <details>
+                <summary>Copy the deductions from a real stub</summary>
+                <p class="note">Leave a box empty and we estimate that line.</p>
+                <div class="minis">
+                  <label for="pfFed">Federal tax<input id="pfFed" type="number" min="0" step="0.01" inputmode="decimal"></label>
+                  <label for="pfOnt">Ontario tax<input id="pfOnt" type="number" min="0" step="0.01" inputmode="decimal"></label>
+                  <label for="pfCpp">CPP<input id="pfCpp" type="number" min="0" step="0.01" inputmode="decimal"></label>
+                  <label for="pfEi">EI<input id="pfEi" type="number" min="0" step="0.01" inputmode="decimal"></label>
+                  <label for="pfOther">Other<input id="pfOther" type="number" min="0" step="0.01" inputmode="decimal"></label>
+                </div>
+              </details>
+              <p class="err" id="pfError" hidden></p>
+              <div class="btns">
+                <button class="btn go" type="submit">Update stub</button>
+                <button class="btn" type="button" id="btnSaveStub">Save to my stubs</button>
+                <button class="btn" type="button" id="btnRandom">Roll a random stub</button>
+              </div>
+              <p class="note full" id="saveNote">Stubs you save stay on this device. Nothing is sent anywhere.</p>
+            </form>
+          </div>
+          <div class="stub">
+            <div><span class="tag" id="stubTag"></span><h3 id="stubTitle"></h3><p class="meta" id="stubMeta"></p></div>
+            <div class="stubcols">
+              <table aria-label="Earnings"><tbody id="stubEarn"></tbody></table>
+              <table aria-label="Deductions"><tbody id="stubDed"></tbody></table>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="block" aria-labelledby="h-split">
+        <h2 id="h-split">Where each dollar went</h2>
+        <div class="card stack">
+          <p class="big" id="stubLine"></p>
+          <div class="bar" id="splitBar"></div>
+          <ul class="legend" id="splitLegend"></ul>
+          <p class="note" id="annual"></p>
+          <p class="note" id="estNote">Tax, CPP, and EI are estimates using 2026 federal and Ontario rates. Your real stub may differ a little, so ask your employer about anything that looks wrong.</p>
+        </div>
+      </section>
+
+      <section class="block" aria-labelledby="h-saved">
+        <h2 id="h-saved">My saved stubs</h2>
+        <div class="card stack">
+          <p class="note" id="savedEmpty">No stubs saved yet. Press "Save to my stubs" and they will show up here.</p>
+          <div id="savedChart" hidden></div>
+          <ul class="saved" id="savedList"></ul>
+          <div id="clearWrap" hidden><button class="link dim" id="btnClear" type="button">Delete all my stubs</button></div>
+        </div>
+      </section>
+
+      <section class="block" aria-labelledby="h-budget">
+        <h2 id="h-budget">Budget this cheque</h2>
+        <p>Start from take-home pay, not gross pay. A 50/30/20 split is one common starting point, so move the sliders to fit your life.</p>
+        <div class="card stack">
+          <div class="two">
+            <div class="ctrl"><div class="top"><label for="bNeeds">Needs</label><span class="v" id="bNeedsV"></span></div><input id="bNeeds" type="range" min="0" max="100" value="50"></div>
+            <div class="ctrl"><div class="top"><label for="bWants">Wants</label><span class="v" id="bWantsV"></span></div><input id="bWants" type="range" min="0" max="50" value="30"></div>
+          </div>
+          <div class="bar" id="budgetBar"></div>
+          <ul class="legend" id="budgetRows"></ul>
+        </div>
+      </section>
+
+      <section class="block" aria-labelledby="h-invest">
+        <h2 id="h-invest">Intro to investing</h2>
+        <p>Compound growth means your earnings start earning too. This shows what happens if you set aside part of every cheque like this one.</p>
+        <div class="two">
+          <div class="card stack">
+            <div class="ctrl"><div class="top"><label for="iPct">Set aside</label><span class="v" id="iPctV"></span></div><input id="iPct" type="range" min="1" max="50" value="10"></div>
+            <div class="ctrl"><div class="top"><label for="iRate">Growth rate</label><span class="v" id="iRateV"></span></div><input id="iRate" type="range" min="1" max="8" step="0.5" value="5"></div>
+            <div class="ctrl"><div class="top"><label for="iYears">Time</label><span class="v" id="iYearsV"></span></div><input id="iYears" type="range" min="1" max="45" value="20"></div>
+            <p class="result" id="iTotal"></p>
+            <p class="note" id="iSplit"></p>
+            <p class="note" id="iWait"></p>
+          </div>
+          <div class="card stack">
+            <svg id="growthChart" viewBox="0 0 640 260" role="img" aria-label="Stacked area chart of money put in and interest earned over time"></svg>
+            <ul class="legend"><li><i style="background:#3987e5"></i><div><b>What you put in</b></div></li><li><i style="background:#199e70"></i><div><b>Interest earned</b></div></li></ul>
+          </div>
+        </div>
+        <p class="note">This is a math example, not a promise or advice. The rate stays fixed here, but real investments rise and fall and can lose money. Savings accounts and GICs are steadier and usually pay less. A TFSA lets investments grow tax-free, and you can open one once you turn 18.</p>
+      </section>
+
+      <section class="block" aria-labelledby="h-credit">
+        <h2 id="h-credit">Intro to credit</h2>
+        <p>Credit is borrowed money you promise to pay back. Your credit score, usually from 300 to 900, tells lenders how you've handled that promise. Higher is better.</p>
+        <div class="two">
+          <div class="card stack">
+            <div class="ctrl"><div class="top"><label for="cBal">Balance on a $500 card</label><span class="v" id="cBalV"></span></div><input id="cBal" type="range" min="0" max="500" step="10" value="150"></div>
+            <div class="scale"><div id="cFill"></div></div>
+            <div class="ruler"><span>$0</span><span id="cPct"></span><span>$500</span></div>
+            <p class="note" id="cMsg"></p>
+            <p class="note" id="cInt"></p>
+          </div>
+          <div class="card">
+            <ol class="tips">
+              <li><b>Pay on time, every time.</b> Payment history matters most. Set a reminder or autopay.</li>
+              <li><b>Keep balances low.</b> Try to use less than 30% of your limit.</li>
+              <li><b>Pay the full balance</b> so you avoid interest. The minimum payment only keeps you out of trouble.</li>
+              <li><b>Start small and keep it open.</b> A long history helps, so your first card can stay with you for years.</li>
+              <li><b>Check your report for free</b> from Equifax Canada and TransUnion Canada. Checking your own report doesn't lower your score.</li>
+            </ol>
+            <p class="note" style="margin-top:12px">In Ontario you generally need to be 18 to get a credit card in your own name. Learning this now means you start ready.</p>
+          </div>
+        </div>
+      </section>
+
+      <footer class="sources">
+        Rates checked October 2026: CPP 5.95% above a $3,500 yearly exemption, starting at 18. EI 1.63%. Federal tax 14% and Ontario tax 5.05% on the first brackets, with basic personal amounts of $16,452 and $12,989. Ontario minimum wage $17.95, student rate $16.90 for under 18s in school working 28 hours a week or less. Estimates skip the Ontario Health Premium and surtax. Accuracy review by FirstOntario Credit Union is still to come.
+        Learn more: <a href="https://www.canada.ca/en/revenue-agency/services/e-services/digital-services-businesses/payroll-deductions-online-calculator.html" target="_blank" rel="noopener">CRA payroll deductions</a>, <a href="https://www.canada.ca/en/financial-consumer-agency.html" target="_blank" rel="noopener">Financial Consumer Agency of Canada</a>, <a href="https://www.ontario.ca/document/your-guide-employment-standards-act-0/minimum-wage" target="_blank" rel="noopener">Ontario minimum wage</a>.
+      </footer>
+    </div>
+  </main>
+  <div id="tip" hidden></div>
+</div>
+<script>
+// Screen and tile sizes, player physics, and room layouts.
+// Nothing in this file touches the DOM, so test/reach.js can run it in Node.
+const W = 320, H = 176, T = 8, COLS = 40, ROWS = 22;
+const EMPTY = 0, SOLID = 1, SPIKE = 2, CRUMBLE = 3;
+
+const PH = {
+  run: 1.55, accG: .24, accA: .17, fric: .3,
+  grav: .17, gravPeak: .09, maxFall: 3.4,
+  jump: 3.05, cut: .5,
+  slide: .75, wjX: 1.9, wjY: 2.9, wjLock: 9,
+  coyote: 6, buffer: 6,
+  dashV: 3.9, dashT: 10
+};
+
+function newPlayer(x, y) {
+  return { x, y, w: 6, h: 9, vx: 0, vy: 0, rx: 0, ry: 0, face: 1, ground: false,
+    coy: 0, buf: 0, dashes: 1, dashing: 0, dashCd: 0, dx: 0, dy: 0, lock: 0, wall: 0,
+    wasHeld: false, dead: false, exited: false };
+}
+
+function tileAt(room, tx, ty) {
+  if (tx < 0) return SOLID;
+  if (tx >= COLS) return room.locked ? SOLID : EMPTY;
+  if (ty < 0 || ty >= ROWS) return EMPTY;
+  return room.tiles[ty * COLS + tx];
+}
+
+function isSolid(room, tx, ty) {
+  const t = tileAt(room, tx, ty);
+  if (t === SOLID) return true;
+  if (t === CRUMBLE) return !room.crumbled || !room.crumbled[ty * COLS + tx];
+  return false;
+}
+
+function boxHits(room, x, y, w, h) {
+  const x0 = Math.floor(x / T), x1 = Math.floor((x + w - 1) / T);
+  const y0 = Math.floor(y / T), y1 = Math.floor((y + h - 1) / T);
+  for (let ty = y0; ty <= y1; ty++)
+    for (let tx = x0; tx <= x1; tx++)
+      if (isSolid(room, tx, ty)) return true;
+  return false;
+}
+
+function moveAxis(p, room, axis, amount) {
+  const key = axis === 'x' ? 'rx' : 'ry';
+  p[key] += amount;
+  let steps = Math.round(p[key]);
+  p[key] -= steps;
+  const s = Math.sign(steps);
+  while (steps !== 0) {
+    const nx = axis === 'x' ? p.x + s : p.x, ny = axis === 'y' ? p.y + s : p.y;
+    if (boxHits(room, nx, ny, p.w, p.h)) {
+      if (axis === 'x') { p.vx = 0; p.rx = 0; } else { p.vy = 0; p.ry = 0; }
+      return;
+    }
+    p.x = nx; p.y = ny; steps -= s;
+  }
+}
+
+function stepPlayer(p, inp, room) {
+  p.ground = p.vy >= 0 && boxHits(room, p.x, p.y + 1, p.w, p.h);
+  if (p.ground) { p.coy = p.easy ? 11 : PH.coyote; if (!p.dashing) p.dashes = Math.max(p.dashes, p.easy ? 2 : 1); }
+  else if (p.coy > 0) p.coy--;
+  p.buf = inp.jumpP ? PH.buffer : Math.max(0, p.buf - 1);
+  if (p.lock > 0) p.lock--;
+
+  const wallL = boxHits(room, p.x - 1, p.y, p.w, p.h);
+  const wallR = boxHits(room, p.x + 1, p.y, p.w, p.h);
+  p.wall = wallL ? -1 : wallR ? 1 : 0;
+
+  const mx = (inp.right ? 1 : 0) - (inp.left ? 1 : 0);
+  const my = (inp.down ? 1 : 0) - (inp.up ? 1 : 0);
+
+  if (p.dashCd > 0) p.dashCd--;
+  if (inp.dashP && p.dashes > 0 && !p.dashing && !p.dashCd) {
+    p.dashCd = 26;
+    let dx = mx, dy = my;
+    if (!dx && !dy) dx = p.face;
+    const len = Math.hypot(dx, dy);
+    p.dx = dx / len; p.dy = dy / len;
+    p.dashes--; p.dashing = PH.dashT; p.lock = 0;
+    p.vx = p.dx * PH.dashV; p.vy = p.dy * PH.dashV;
+    if (dx) p.face = Math.sign(dx);
+    p.justDashed = true;
+  }
+
+  if (p.dashing > 0) {
+    p.dashing--;
+    p.vx = p.dx * PH.dashV; p.vy = p.dy * PH.dashV;
+    if (!p.dashing) { p.vx *= .55; p.vy *= p.vy < 0 ? .45 : .6; }
+  } else {
+    if (p.lock === 0) {
+      const acc = p.ground ? PH.accG : PH.accA;
+      if (mx) {
+        p.face = mx;
+        if (Math.abs(p.vx) > PH.run && Math.sign(p.vx) === mx) p.vx -= mx * .04;
+        else p.vx += clamp(mx * PH.run - p.vx, -acc, acc);
+      } else p.vx += clamp(-p.vx, -PH.fric, PH.fric);
+    }
+    const peak = inp.jump && Math.abs(p.vy) < .8;
+    p.vy = Math.min(p.vy + (peak ? PH.gravPeak : PH.grav), PH.maxFall);
+    const sliding = !p.ground && p.wall && mx === p.wall && p.vy > 0;
+    if (sliding) p.vy = Math.min(p.vy, PH.slide);
+    if (p.buf > 0) {
+      if (p.coy > 0) {
+        p.vy = -PH.jump * (p.easy ? 1.1 : 1); p.vx += p.vx * .05; p.coy = 0; p.buf = 0; p.justJumped = true;
+      } else if (p.wall) {
+        p.vy = -PH.wjY; p.vx = -p.wall * PH.wjX; p.face = -p.wall;
+        p.lock = PH.wjLock; p.buf = 0; p.justJumped = true;
+      }
+    }
+    if (p.wasHeld && !inp.jump && p.vy < 0) p.vy *= PH.cut;
+  }
+  p.wasHeld = inp.jump;
+
+  moveAxis(p, room, 'x', p.vx);
+  moveAxis(p, room, 'y', p.vy);
+
+  if (p.y > H + 8) p.dead = true;
+  if (p.x > W - 2 && !room.locked) p.exited = true;
+  if (touchesSpike(p, room)) p.dead = true;
+}
+
+function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }
+
+function touchesSpike(p, room) {
+  const x0 = Math.floor((p.x + 1) / T), x1 = Math.floor((p.x + p.w - 2) / T);
+  const y0 = Math.floor((p.y + 3) / T), y1 = Math.floor((p.y + p.h - 1) / T);
+  for (let ty = y0; ty <= y1; ty++)
+    for (let tx = x0; tx <= x1; tx++)
+      if (tileAt(room, tx, ty) === SPIKE && p.y + p.h - 1 >= ty * T + 3) return true;
+  return false;
+}
+
+function buildRoom(def) {
+  const tiles = new Uint8Array(COLS * ROWS);
+  const set = (x, y, v) => { if (x >= 0 && x < COLS && y >= 0 && y < ROWS) tiles[y * COLS + x] = v; };
+  for (const [x, y, w, h] of def.b || [])
+    for (let j = y; j < y + (h || ROWS); j++) for (let i = x; i < x + w; i++) set(i, j, SOLID);
+  for (const [x, y, w] of def.c || []) for (let i = x; i < x + w; i++) set(i, y, CRUMBLE);
+  for (const [x, y, w] of def.s || []) for (let i = x; i < x + w; i++) set(i, y, SPIKE);
+  return { ...def, tiles, crumbled: null, refills: def.r || [], coins: def.g || [] };
+}
+
+// b: [x,y,w,h] solid box (no h means it reaches the bottom), s: [x,y,w] spikes,
+// c: [x,y,w] thin ice, r: [x,y] dash crystals, g: [x,y] coins, spawn: [tx, ty] feet tile.
+const ROOM_DEFS = {
+  cabin: { biome: 'night', spawn: [21, 14], name: 'Trailhead',
+    b: [[0, 18, 9], [9, 16, 5], [14, 14, 18], [32, 16, 4], [36, 15, 4]],
+    g: [[11, 14], [29, 12], [34, 14]] },
+  gaps: { biome: 'night', spawn: [2, 16], hint: 'Hold jump longer to jump higher.',
+    b: [[0, 16, 8], [12, 15, 4], [19, 13, 4], [26, 15, 5], [34, 14, 6]],
+    s: [[28, 14, 2]], g: [[10, 12], [17, 10], [24, 10], [29, 11], [32, 11]] },
+  walls: { biome: 'night', spawn: [2, 17], hint: 'Jump into a wall, then jump again to kick off it.',
+    b: [[0, 17, 15], [9, 6, 3, 8], [15, 6, 3], [18, 12, 7], [29, 10, 4], [36, 13, 4]],
+    g: [[13, 12], [13, 8], [13, 4], [22, 9], [27, 6], [35, 8]] },
+  dash: { biome: 'night', spawn: [2, 16], hint: 'Dash across the gap. Landing or a green crystal refills your dash.',
+    b: [[0, 16, 8], [18, 15, 5], [23, 19, 13], [36, 13, 4]],
+    s: [[23, 18, 13]], r: [[28, 12]], g: [[13, 10], [20, 12], [32, 9], [38, 11]] },
+  camp1: { biome: 'night', spawn: [2, 15], camp: 20, name: 'First Camp',
+    b: [[0, 15, 14], [14, 16, 18], [32, 15, 8]], g: [[8, 13]] },
+  ice: { biome: 'dusk', spawn: [2, 15], hint: 'Thin ice cracks when you land. Keep moving.',
+    b: [[0, 15, 7], [32, 14, 8]], c: [[10, 15, 4], [17, 13, 4], [24, 13, 4]],
+    g: [[11, 13], [18, 11], [25, 11], [30, 9]] },
+  camp2: { biome: 'dusk', spawn: [2, 16], camp: 20, name: 'Ledger Camp',
+    b: [[0, 16, 10], [10, 15, 22], [32, 14, 8]], g: [[6, 14]] },
+  ledges: { biome: 'dusk', spawn: [2, 17],
+    b: [[0, 17, 6], [9, 14, 4, 1], [16, 11, 4, 1], [23, 14, 4, 1], [6, 20, 24], [30, 12, 10], [20, 0, 3, 8]],
+    s: [[6, 19, 24]], g: [[11, 12], [18, 9], [21, 10], [25, 12], [34, 10]] },
+  chimney: { biome: 'dusk', spawn: [2, 17], name: null,
+    b: [[0, 17, 14], [6, 7, 4, 6], [14, 7, 3], [17, 16, 23]],
+    s: [[21, 15, 5], [30, 15, 5]], r: [[32, 10]], g: [[12, 11], [12, 7], [15, 5], [23, 11], [38, 13]] },
+  skip: { biome: 'aurora', spawn: [2, 15], hint: 'Crystals give your dash back in midair.',
+    b: [[0, 15, 6], [30, 10, 10]], r: [[13, 11], [22, 9]], g: [[9, 9], [18, 7], [26, 6]] },
+  camp3: { biome: 'aurora', spawn: [2, 14], camp: 20, name: 'High Camp',
+    b: [[0, 14, 12], [12, 15, 20], [32, 14, 8]], g: [[7, 12]] },
+  shards: { biome: 'aurora', spawn: [2, 14],
+    b: [[0, 14, 5], [27, 11, 4], [37, 7, 3]], c: [[8, 14, 3], [14, 11, 3], [20, 14, 3]],
+    r: [[33, 8]], g: [[9, 12], [15, 9], [21, 12], [28, 9], [38, 5]] },
+  final: { biome: 'aurora', spawn: [2, 18],
+    b: [[0, 18, 12], [6, 3, 3, 11], [12, 6, 3], [15, 14, 25], [35, 8, 5]],
+    s: [[17, 13, 18]], r: [[21, 9], [29, 7]], g: [[10, 12], [10, 8], [10, 3], [25, 6], [37, 6]] },
+  arena1: { biome: 'night', spawn: [6, 19], locked: true, b: [[0, 19, 40], [6, 14, 6, 1], [28, 14, 6, 1]] },
+  arena2: { biome: 'dusk', spawn: [6, 19], locked: true, b: [[0, 19, 40], [6, 14, 6, 1], [17, 11, 6, 1], [28, 14, 6, 1]] },
+  arena3: { biome: 'aurora', spawn: [6, 19], locked: true, b: [[0, 19, 40], [4, 14, 5, 1], [13, 11, 5, 1], [22, 11, 5, 1], [31, 14, 5, 1]] }
+};
+
+if (typeof module !== 'undefined') module.exports = { W, H, T, COLS, ROWS, PH, newPlayer, stepPlayer, buildRoom, ROOM_DEFS, boxHits, touchesSpike };
+
+// Story, campfire lessons, and boss questions. Written for Grade 8.
+// Money in examples comes from part-time shifts, birthday money, and babysitting.
+// In dialogue, {word} is a cyan key term and [word] is a gold number.
+
+const SPEAKERS = {
+  penny: { name: 'Penny', side: 'left' },
+  lou: { name: 'Lou', side: 'right' },
+  wantling: { name: 'The Wantling', side: 'right' },
+  baron: { name: 'Baron Blowout', side: 'right' },
+  dragon: { name: 'The Spendragon', side: 'right' }
+};
+
+const INTRO = [
+  ['penny', 'worried', "The trail sign is snapped in half... is this the way up {Mount Moolah}?"],
+  ['lou', 'happy', "It is. Name's Lou. Yes, a talking loon. You're not the strangest thing up here."],
+  ['penny', 'neutral', "My whole class saved up for our grad trip. Then the fund just... vanished."],
+  ['lou', 'neutral', "Three money monsters live on this mountain. They eat bad decisions, and they got your fund."],
+  ['lou', 'neutral', "You can't beat them with muscle. Every right answer hits harder than any sword."],
+  ['penny', 'happy', "So I climb a mountain and answer questions at monsters. Great. Love that for me."],
+  ['lou', 'happy', "Rest at my campfires on the way up. What I teach there is what you'll need next."]
+];
+
+function controlLines() {
+  const touch = window.matchMedia && matchMedia('(pointer: coarse)').matches;
+  if (touch) return [
+    ['lou', 'neutral', "Before you go, here's how to move. Tap {Left} and {Right} at the bottom of your screen to walk."],
+    ['lou', 'neutral', "Tap {Jump} to jump. Hold it longer to jump higher. Jump into a wall, then jump again to kick off it."],
+    ['lou', 'happy', "Tap {Dash} to burst forward. Hold {Up} or a direction to aim it. Your scarf turns blue when your dash is used up."],
+    ['lou', 'neutral', "Tap the dialogue box to keep talking, and tap an answer to pick it. Now head right."]
+  ];
+  return [
+    ['lou', 'neutral', "Before you go, here's how to move. Use the {Left} and {Right} arrow keys to walk. {A} and {D} work too."],
+    ['lou', 'neutral', "Press {Space} to jump. Hold it longer to jump higher. Jump into a wall, then press it again to kick off."],
+    ['lou', 'happy', "Press {X} or {Shift} to dash. Hold an arrow key to aim it, even straight up. Your scarf turns blue when your dash is used up."],
+    ['lou', 'neutral', "Press {Enter} to keep talking, and {1} to {4} to pick an answer. You can also just click. Now head right."]
+  ];
+}
+
+const CAMPS = {
+  1: {
+    topic: 'Needs vs Wants',
+    lesson: [
+      ['lou', 'happy', "Sit down. First lesson. A {need} is something you can't safely go without: food, shelter, warm clothes, getting to school."],
+      ['lou', 'neutral', "A {want} makes life nicer, but you would be fine without it. Most purchases are a bit of both."],
+      ['penny', 'worried', "Like shoes? I need gym shoes, but I want the [$140] ones."],
+      ['lou', 'happy', "Exactly. If [$60] shoes do the job, [$60] is the need. The other [$80] is the want."],
+      ['lou', 'neutral', "Now the big one. {Opportunity cost} is the next best thing you give up when you choose."],
+      ['lou', 'neutral', "Spend your paycheque on a game, and the opportunity cost might be the concert you were saving for."],
+      ['lou', 'neutral', "Stores know all this. \"Only 2 left!\" creates {urgency} so you buy before you think."],
+      ['lou', 'neutral', "Influencers may get paid to promote things too. That's an {ad}, even when it feels like a friend's tip."],
+      ['lou', 'happy', "Beat it with the {24-hour rule}. Wait a day. If you still want it, then decide."],
+      ['lou', 'neutral', "One more thing. The price tag isn't the final price. Ontario adds [13%] {HST} to most things at the till."]
+    ],
+    practice: { q: "You saved up for a birthday gift for your sister, then spot a game skin for the same price. If you buy the skin, what is the opportunity cost?",
+      a: 'The birthday gift', w: ['The game skin', 'Nothing, because you got the skin', 'The tax on the skin'],
+      why: "Opportunity cost is what you give up. Buying the skin means giving up the gift." }
+  },
+  2: {
+    topic: 'Budgeting',
+    lesson: [
+      ['lou', 'happy', "You beat the Wantling, but look up. Baron Blowout spends money he doesn't have."],
+      ['penny', 'neutral', "I just started picking up shifts at Fortinos. What stops me from turning into him?"],
+      ['lou', 'neutral', "A {budget}: a plan for your money before you spend it. {Income} is what comes in, like your pay or birthday money."],
+      ['lou', 'neutral', "{Expenses} are what go out, like food with friends, games, and clothes."],
+      ['lou', 'neutral', "Earn more than you spend and you have a {surplus}. Spend more than you earn and you have a {deficit}."],
+      ['lou', 'happy', "One easy plan is three jars: {Spend}, {Save}, and {Share}. You choose how much goes in each."],
+      ['penny', 'worried', "Do I have to give up everything fun?"],
+      ['lou', 'happy', "No. Put fun in the plan. A budget with no fun in it lasts about a week."],
+      ['lou', 'neutral', "Small habits add up, though. A slushie on every break doesn't feel like much until you add up the month."],
+      ['lou', 'neutral', "And {pay yourself first}. Move your savings as soon as you get paid, then spend what's left."]
+    ],
+    practice: { q: "You have $40 for the month, but you want to spend $55 on a hoodie and snacks. What would that give you?",
+      a: 'A deficit', w: ['A surplus', 'Interest', 'A budget'],
+      why: "You'd be spending more than you have, and that's a deficit." }
+  },
+  3: {
+    topic: 'Saving',
+    lesson: [
+      ['lou', 'neutral', "One monster left. The Spendragon wants you to believe saving is pointless."],
+      ['lou', 'neutral', "Save with a {goal}. Pick what you want, how much it costs, and when you want it."],
+      ['lou', 'happy', "A {savings account} at a bank or credit union pays you {interest}. That's money paid to you for keeping your savings there."],
+      ['lou', 'neutral', "{Compound interest} means you earn interest on your savings and on the interest you already earned."],
+      ['penny', 'worried', "Does that really matter?"],
+      ['lou', 'neutral', "[$100] at [10%] is [$110] after one year. Year two, you earn [10%] of [$110], so you have [$121]."],
+      ['lou', 'neutral', "That [10%] is just easy math. Real accounts usually pay less. The powerful part is {time}, so starting early helps."],
+      ['lou', 'neutral', "Watch for {inflation} too. If prices rise faster than your interest, your money buys less."],
+      ['lou', 'neutral', "Keep an {emergency fund} for surprises, like a cracked phone screen, so one bad day doesn't wreck your plans."],
+      ['lou', 'happy', "And if a stranger online promises to double your money fast, that's a {scam}. Real saving is slow and boring, and it works."]
+    ],
+    practice: { q: "Why does it help to start saving young, even with small amounts?",
+      a: 'Your money has more time to grow', w: ['Banks only accept young savers', 'Small amounts earn more interest', 'Prices stop rising'],
+      why: "Compound interest needs time. The earlier you start, the longer your money can grow." }
+  }
+};
+
+const BOSSES = {
+  1: { id: 'wantling', key: 'wantling', room: 'arena1', hp: 4, low: 78, name: 'The Wantling',
+    intro: [
+      ['wantling', 'happy', "Ooooh, a fresh wallet! Everything's on sale! Today only! Forever!"],
+      ['penny', 'neutral', "You're the one who ate our grad fund."],
+      ['wantling', 'happy', "I didn't eat it. You all just really needed that limited-edition water bottle."]
+    ],
+    outro: [
+      ['wantling', 'worried', "But... but it was {forty percent off}..."],
+      ['penny', 'happy', "Forty percent off something I didn't need is still a waste."]
+    ],
+    q: [
+      { q: "Gym shoes: a basic pair is $60 and a brand pair is $140. Both work for class. If you buy the brand pair, how much of the price is the want?", a: '$80', w: ['$60', '$140', '$200'], why: "$140 − $60 = $80. That's the want part." },
+      { q: "You pick a movie with friends over putting that money toward a bike. What is the opportunity cost?", a: 'Getting closer to the bike', w: ['The price of the popcorn', 'Nothing, it was fun', 'Your friends\' tickets'], why: "Opportunity cost is the next best thing you gave up: progress toward the bike." },
+      { q: "A hoodie's tag says $40. About what will you really pay at a store in Ontario?", a: 'About $45', w: ['Exactly $40', 'About $41', 'About $60'], why: "Ontario adds 13% HST at the till, which is about $5 on a $40 hoodie." },
+      { q: "An ad says \"Only 2 left! Sale ends tonight!\" What is it trying to do?", a: 'Rush you into buying before you think', w: ['Help you compare prices', 'Warn you about a bad product', 'Teach you to save'], why: "That's urgency. Time pressure makes it harder to ask if you really want the item." },
+      { q: "A free game keeps offering you $3 skins. Why are they priced so low?", a: 'Small buys feel harmless, but they add up', w: ['The game is losing money', 'Skins are a need', 'It helps you save'], why: "Lots of little purchases can cost more than one big one, and they're easy to stop noticing." },
+      { q: "You live a five-minute walk from school. Which of these is most clearly a want?", a: 'An electric scooter for the trip', w: ['A warm winter coat', 'Lunch', 'Boots for the snow'], why: "You can already walk there, so the scooter is a want. The others keep you fed and warm." },
+      { q: "Which question best tests whether something is a need?", a: 'Could I stay safe and healthy without it?', w: ['Do my friends have it?', 'Is it on sale?', 'Can I afford it today?'], why: "A need is about safety, health, and basics. Price and popularity don't change that." },
+      { q: "Everyone at school has new sneakers. Yours are still fine, but now you feel like you need them. What is going on?", a: 'Peer pressure is making a want feel like a need', w: ['Your shoes became a need', 'That is inflation', 'That is a budget'], why: "Your sneakers still work. Seeing everyone else's just makes the want feel stronger." },
+      { q: "A popular influencer raves about an energy drink in a sponsored video. What should you remember?", a: 'They are being paid to promote it', w: ['It must be the best one', 'It is a need', 'Sponsored means it is free'], why: "Sponsored means it's an ad, even when it feels like a tip from a friend." },
+      { q: "A game costs $60 and it's 25% off today. What is the sale price before tax?", a: '$45', w: ['$35', '$48', '$50'], why: "25% of $60 is $15, so $60 − $15 = $45." },
+      { q: "You really want some new earbuds, but you only saw them five minutes ago. What is the smart move?", a: 'Wait 24 hours, then decide', w: ['Buy them before they sell out', 'Borrow money to get them', 'Buy two to save time'], why: "Waiting lets the impulse fade, so you can decide with a clear head." }
+    ]
+  },
+  2: { id: 'baron', key: 'baron', room: 'arena2', hp: 5, low: 92, name: 'Baron Blowout',
+    intro: [
+      ['baron', 'happy', "A budget? How adorable. I simply spend until the money stops. Then I spend harder."],
+      ['penny', 'neutral', "You're literally a balloon full of hot air."],
+      ['baron', 'worried', "That's {Baron} balloon to you."]
+    ],
+    outro: [
+      ['baron', 'worried', "Impossible! I was in my {growth phase}!"],
+      ['penny', 'happy', "You were in a [deficit]."]
+    ],
+    q: [
+      { q: "What is a budget?", a: 'A plan for your money before you spend it', w: ['A list of what you already bought', 'A type of bank account', 'A limit your parents set'], why: "A budget is your own plan. You decide where your money goes before it's gone." },
+      { q: "You made $120 from your shifts at Longo's this month. You plan $40 for food with friends and $50 for a concert ticket. How much is left to save?", a: '$30', w: ['$20', '$40', '$80'], why: "$40 + $50 = $90. $120 − $90 = $30." },
+      { q: "You spend more than you earn this month. What is that called?", a: 'A deficit', w: ['A surplus', 'A dividend', 'A credit score'], why: "More going out than coming in is a deficit." },
+      { q: "Which budget are you most likely to stick to?", a: 'One that includes some money for fun', w: ['One that bans all fun', 'One you never look at', 'One you keep guessing at'], why: "A budget that's too strict gets dropped fast. Planning for fun makes it last." },
+      { q: "You buy a $4 slushie every shift, and you work 3 shifts a week. What does that cost over 4 weeks?", a: '$48', w: ['$12', '$24', '$60'], why: "$4 × 3 shifts × 4 weeks = $48. Small habits add up." },
+      { q: "What is the best first step when making a budget?", a: 'Track what you really spend for a few weeks', w: ['Stop buying everything', 'Guess one big number', 'Ask a friend what they spend'], why: "Real numbers make a budget you can actually follow." },
+      { q: "You're $15 short for a concert ticket, and tickets go on sale in a month. What is the best plan?", a: 'Skip a few treats or pick up a shift', w: ['Ignore it and hope', 'Borrow from a friend with no plan to repay', 'Spend what you have now'], why: "You can close a gap by spending less or earning more, and a month is enough time to do it." },
+      { q: "Which is the better deal? Six granola bars for $4.50, or ten for $7.00?", a: 'Ten for $7.00', w: ['Six for $4.50', 'They cost the same per bar', 'You can\'t tell'], why: "Six works out to 75¢ a bar. Ten works out to 70¢ a bar." },
+      { q: "Your paycheque lands in your account. What does \"pay yourself first\" mean?", a: 'Move money to savings before spending any', w: ['Buy your treats first', 'Save whatever is left at month end', 'Ask for a raise'], why: "Saving first means it happens before spending can eat it." },
+      { q: "Friends invite you to the mall, but your fun money for the month is gone. What is the best move?", a: 'Suggest something free or cheap to do', w: ['Spend your savings', 'Borrow from your sibling', 'Spend now and fix it later'], why: "You can still see your friends and keep your plan. Fun doesn't always have to cost money." },
+      { q: "Why write your budget down instead of keeping it in your head?", a: 'You can see where your money really goes', w: ['It makes your money grow', 'Stores give you discounts', 'You never need to change it'], why: "Writing it down shows you what's really happening, so you can adjust it." },
+      { q: "Your shifts at work drop from three a week to one during exams. What should you do?", a: 'Update your budget to match your new income', w: ['Keep spending the same', 'Stop tracking until summer', 'Borrow the difference'], why: "A budget should change when your income does." }
+    ]
+  },
+  3: { id: 'dragon', key: 'dragon', room: 'arena3', hp: 6, low: 80, name: 'The Spendragon',
+    intro: [
+      ['dragon', 'happy', "Little climber. Why save for tomorrow when you can burn it all today?"],
+      ['penny', 'neutral', "Because tomorrow keeps showing up. Give back the fund."],
+      ['dragon', 'happy', "Answer me, then. And know this: I also ask about everything you learned so far."]
+    ],
+    outro: [
+      ['dragon', 'worried', "My hoard... compounding... away from me..."],
+      ['penny', 'happy', "{Cheque-mate}."]
+    ],
+    q: [
+      { q: "Headphones cost $180. You save $15 a week from your job. How long until you can buy them, before tax?", a: '12 weeks', w: ['9 weeks', '15 weeks', '18 weeks'], why: "$180 ÷ $15 = 12 weeks." },
+      { q: "What is interest on a savings account?", a: 'Money paid to you for keeping savings there', w: ['A fee to open the account', 'Money you pay to spend', 'A kind of tax'], why: "The bank or credit union pays you for keeping your money with them." },
+      { q: "$100 earns 10% compound interest yearly. What is it worth after two years?", a: '$121', w: ['$120', '$110', '$200'], why: "Year one gives $110. Year two adds 10% of $110, so $121." },
+      { q: "What makes compound interest special?", a: 'You earn interest on past interest too', w: ['It only works for adults', 'It is always paid weekly', 'It never changes your balance'], why: "Interest added to your balance starts earning interest too." },
+      { q: "What is an emergency fund for?", a: 'Surprises, like a cracked phone screen', w: ['Weekend shopping', 'Concert tickets', 'A planned vacation'], why: "It covers surprises, so you don't need to borrow or give up your goals." },
+      { q: "Prices rise 3% this year. Your savings earn 1%. What happens to what your money can buy?", a: 'It buys a bit less', w: ['It buys more', 'It stays exactly the same', 'It doubles'], why: "Prices grew faster than your money, so each dollar buys a bit less." },
+      { q: "Why use a savings account instead of a shoebox?", a: 'It can earn interest and is protected', w: ['It makes prices drop', 'You can never lose access', 'It stops inflation'], why: "Accounts at banks and credit unions pay interest and have deposit protection up to set limits." },
+      { q: "Which of these is the strongest savings goal?", a: 'Save $300 by summer by setting aside part of each paycheque', w: ['Save more money this year', 'Spend less when I can', 'Try to get rich'], why: "It has an amount, a deadline, and a plan." },
+      { q: "Ava and Ben save the same amount each month at the same rate. Ava starts at 14, Ben at 24. Both stop at 34. Who has more?", a: 'Ava', w: ['Ben', 'They tie', 'You can\'t tell'], why: "Ava saved for 10 more years, and her early money had more time to compound." },
+      { q: "A stranger online promises to double your paycheque in a week. What is this most likely to be?", a: 'A scam', w: ['Compound interest', 'A savings account', 'A smart budget'], why: "Real saving grows slowly. A fast, guaranteed payoff from a stranger is a warning sign." },
+      { q: "Review: what do you call the next best thing you give up when you make a choice?", a: 'Opportunity cost', w: ['A deficit', 'Interest', 'HST'], why: "Every choice has a trade-off, and opportunity cost is the name for it." },
+      { q: "Review: you have money left over after your spending this month. What is that called?", a: 'A surplus', w: ['A deficit', 'Inflation', 'A scam'], why: "More coming in than going out is a surplus." }
+    ]
+  }
+};
+
+const BIOME_NAMES = { night: 'Trailhead', dusk: 'Ledger Ridge', aurora: 'Compound Summit' };
+
+// The climb in order. Campfires come after boss fights, as the plan describes,
+// plus one at the start so the first fight has a lesson behind it.
+const STEPS = [
+  { room: 'cabin' }, { room: 'gaps' }, { room: 'walls' }, { room: 'dash' }, { room: 'camp1', camp: 1 },
+  { boss: 1 }, { room: 'ice' }, { room: 'camp2', camp: 2 }, { room: 'ledges' }, { room: 'chimney' },
+  { boss: 2 }, { room: 'skip' }, { room: 'camp3', camp: 3 }, { room: 'shards' }, { room: 'final' },
+  { boss: 3 }, { end: true }
+];
+
+// All art is drawn in code at 320x176 and scaled up with hard pixels.
+const cv = document.getElementById('game');
+const g = cv.getContext('2d');
+g.imageSmoothingEnabled = false;
+// The visible view can be larger than the 320x176 world, which is centred inside it.
+let VW = W, VH = H, OX = 0, OY = 0;
+
+function px(x, y, w, h, c, ctx = g) { ctx.fillStyle = c; ctx.fillRect(Math.round(x), Math.round(y), w, h); }
+function disc(cx, cy, r, c, ctx = g) {
+  ctx.fillStyle = c;
+  for (let dy = -r; dy <= r; dy++) {
+    const w = Math.round(Math.sqrt(r * r - dy * dy));
+    ctx.fillRect(Math.round(cx - w), Math.round(cy + dy), w * 2 + 1, 1);
+  }
+}
+function rng(seed) { return () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+function hash2(x, y) { let h = Math.imul(x, 374761393) + Math.imul(y, 668265263) | 0; h = Math.imul(h ^ h >>> 13, 1274126177); return ((h ^ h >>> 16) >>> 0) / 4294967296; }
+function noise1(x, seed) { const i = Math.floor(x), f = x - i, u = f * f * (3 - 2 * f); return hash2(i, seed) * (1 - u) + hash2(i + 1, seed) * u; }
+function fbm(x, seed) { return noise1(x, seed) * .55 + noise1(x * 2.1, seed + 7) * .3 + noise1(x * 4.3, seed + 13) * .15; }
+function offscreen(w, h) { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; }
+function hex(c) { return [parseInt(c.slice(1, 3), 16), parseInt(c.slice(3, 5), 16), parseInt(c.slice(5, 7), 16)]; }
+
+const BIOMES = {
+  night: { sky: ['#070a22', '#0d1233', '#141a47', '#1b2158'], far: '#1a2055', farCap: '#39418a', mid: '#123f4c', near: '#0b2a38', front: '#08182a',
+    snow: '#ffffff', snow2: '#d8e4ff', rim: '#3f63ea', rim2: '#2238a8', deep: '#0a0d20', dirt: '#b57f46', dirt2: '#6b4427', grass: '#49c24f', glow: '#7fb4ff' },
+  dusk: { sky: ['#20123f', '#4b1f5e', '#973a6d', '#e8795f'], far: '#54285f', farCap: '#c97a8c', mid: '#3a1f55', near: '#2a1642', front: '#1c0f30',
+    snow: '#fff4ee', snow2: '#ffd2c4', rim: '#b04fb8', rim2: '#6b2c86', deep: '#170b26', dirt: '#a8644a', dirt2: '#5e3142', grass: '#e8a13d', glow: '#ffb27a' },
+  aurora: { sky: ['#03060f', '#071228', '#0b2440', '#123c54'], far: '#0e2a48', farCap: '#4f8fa8', mid: '#0a3040', near: '#072232', front: '#041522',
+    snow: '#f4fffb', snow2: '#c4f4ea', rim: '#1fb5a8', rim2: '#0e6a72', deep: '#04101a', dirt: '#5d7fa0', dirt2: '#2c4764', grass: '#6ff0c0', glow: '#7ff0d0' }
+};
+
+const bgCache = {};
+function backdrop(name) {
+  if (bgCache[name]) return bgCache[name];
+  const b = BIOMES[name], layers = [], R = rng(name.length * 91 + 5);
+  const sky = offscreen(W, H), c = sky.getContext('2d');
+  const bands = b.sky.length;
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const v = y / H * (bands - 1), i = Math.floor(v), f = v - i;
+    const dither = ((x & 1) ^ (y & 1)) * .35 + ((x >> 1 & 1) ^ (y >> 1 & 1)) * .2;
+    px(x, y, 1, 1, b.sky[Math.min(bands - 1, i + (f + dither > .9 ? 1 : 0))], c);
+  }
+  for (let i = 0; i < 110; i++) {
+    const a = R();
+    px(R() * W, R() * H * (name === 'dusk' ? .4 : .75), 1, 1, a > .85 ? '#ffffff' : a > .5 ? '#a9c0ff' : '#5a6cc0', c);
+  }
+  layers.push({ c: sky, depth: 0 });
+  const ridge = offscreen(W + 40, H), rc = ridge.getContext('2d');
+  for (let x = 0; x < W + 40; x++) {
+    const top = 62 + fbm(x / 62, 3) * 70 - fbm(x / 19, 9) * 18;
+    px(x, top, 1, H - top, b.far, rc);
+    const cap = 4 + hash2(x >> 2, 4) * 9;
+    if (top < 92) px(x, top, 1, cap * (92 - top) / 22, b.farCap, rc);
+  }
+  layers.push({ c: ridge, depth: .08 });
+  [[b.mid, 84, 26, 15, .18, 11], [b.near, 108, 34, 19, .32, 17]].forEach(([col, base, tall, gap, depth, seed]) => {
+    const l = offscreen(W + 60, H), lc = l.getContext('2d'), Q = rng(seed);
+    for (let x = -10; x < W + 70; x += gap * (.7 + Q() * .6)) {
+      const hgt = tall * (.7 + Q() * .6), y0 = base + Q() * 16;
+      pine(x, y0, hgt, col, lc);
+    }
+    for (let x = 0; x < W + 60; x++) { const y = base + 14 + fbm(x / 40, seed) * 16; px(x, y, 1, H - y, col, lc); }
+    layers.push({ c: l, depth });
+  });
+  return bgCache[name] = layers;
+}
+
+function pine(x, y, h, col, ctx) {
+  const rows = Math.floor(h);
+  for (let i = 0; i < rows; i++) {
+    const t = i / rows, tier = (t * 5) % 1, w = (t * .85 + .05) * h * .34 * (1 - tier * .35) + 1;
+    px(x - w, y - h + i, w * 2, 1, col, ctx);
+  }
+  px(x - 1, y - 1, 3, 8, col, ctx);
+}
+
+function drawBackdrop(name, t, camX) {
+  const k = Math.max(VW / W, VH / H);
+  g.save(); g.translate((VW - W * k) / 2, (VH - H * k) / 2); g.scale(k, k);
+  backdrop(name).forEach(l => g.drawImage(l.c, -Math.round(camX * l.depth), 0));
+  if (name === 'aurora') {
+    g.globalCompositeOperation = 'lighter';
+    for (let x = 0; x < W; x += 2) {
+      for (let k = 0; k < 2; k++) {
+        const y = 24 + k * 22 + Math.sin(x * .025 + t * .012 + k) * 12 + Math.sin(x * .06 - t * .02) * 5;
+        const h = 22 + Math.sin(x * .09 + t * .02 + k * 2) * 12;
+        g.fillStyle = k ? 'rgba(90,120,255,.13)' : 'rgba(70,255,170,.17)';
+        g.fillRect(x, y, 2, h);
+      }
+    }
+    g.globalCompositeOperation = 'source-over';
+  }
+  g.restore();
+}
+
+// Stretches the room's edge pixels so the ground reaches the sides and bottom of any window.
+function drawGround(img) {
+  if (OX > 0) { g.drawImage(img, 0, 0, 1, H, 0, OY, OX, H); g.drawImage(img, W - 1, 0, 1, H, OX + W, OY, VW - OX - W, H); }
+  g.drawImage(img, OX, OY);
+  if (VH > OY + H) g.drawImage(img, 0, H - 1, W, 1, 0, OY + H, VW, VH - OY - H);
+}
+
+// Bakes a room's ground: a pixel mask with rough edges, then snow, rim, and dark interior
+// colored by each pixel's distance from open air.
+function bakeTerrain(room) {
+  const b = BIOMES[room.biome], cvs = offscreen(W, H), c = cvs.getContext('2d');
+  const img = c.createImageData(W, H), d = img.data, mask = new Uint8Array(W * H);
+  const solidTile = (tx, ty) => tx < 0 || tx >= COLS || ty >= ROWS ? (ty >= 0 && (tx < 0 || tx >= COLS) ? isT(tx < 0 ? 0 : COLS - 1, ty) : ty >= ROWS) : ty < 0 ? false : room.tiles[ty * COLS + tx] === SOLID;
+  function isT(tx, ty) { return ty >= ROWS ? true : ty >= 0 && room.tiles[ty * COLS + tx] === SOLID; }
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const jx = Math.floor((hash2(x >> 1, (y >> 1) + 3) - .5) * 3), jy = Math.floor((hash2((x >> 1) + 9, y >> 1) - .5) * 3);
+    const tx = Math.floor((x + jx) / T), ty = Math.floor((y + (y % T < 3 || y % T > 5 ? jy : 0)) / T);
+    mask[y * W + x] = solidTile(tx, ty) ? 1 : 0;
+  }
+  // The physics edge stays exact on top surfaces, so feet never float above the art.
+  for (let x = 0; x < W; x++) for (let ty = 0; ty < ROWS; ty++) {
+    const tx = x >> 3;
+    if (!solidTile(tx, ty) || solidTile(tx, ty - 1)) continue;
+    const y = ty * T;
+    for (let k = 1; k < 3; k++) if (y - k >= 0) mask[(y - k) * W + x] = 0;
+    for (let k = 0; k < 3; k++) if (y + k < H) mask[(y + k) * W + x] = 1;
+  }
+  const dist = new Uint8Array(W * H).fill(40);
+  for (let i = 0; i < W * H; i++) if (!mask[i]) dist[i] = 0;
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const i = y * W + x; if (!dist[i]) continue;
+    if (x) dist[i] = Math.min(dist[i], dist[i - 1] + 1);
+    if (y) dist[i] = Math.min(dist[i], dist[i - W] + 1);
+  }
+  for (let y = H - 1; y >= 0; y--) for (let x = W - 1; x >= 0; x--) {
+    const i = y * W + x; if (!dist[i]) continue;
+    if (x < W - 1) dist[i] = Math.min(dist[i], dist[i + 1] + 1);
+    if (y < H - 1) dist[i] = Math.min(dist[i], dist[i + W] + 1);
+  }
+  const put = (i, col) => { const [r, gg, bb] = hex(col); d[i * 4] = r; d[i * 4 + 1] = gg; d[i * 4 + 2] = bb; d[i * 4 + 3] = 255; };
+  for (let x = 0; x < W; x++) {
+    const dirty = fbm(x / 34, room.biome.length + 21) > .66;
+    let up = 0;
+    for (let y = 0; y < H; y++) {
+      const i = y * W + x;
+      if (!mask[i]) { up = 0; continue; }
+      up++;
+      const n = hash2(x >> 1, y >> 1), n2 = hash2(x >> 2, y >> 2), dd = dist[i];
+      const line = 3 + Math.floor(n2 * 3);
+      if (dirty) {
+        if (up <= 2 + (n > .6 ? 1 : 0)) put(i, b.dirt);
+        else if (up <= line + 3) put(i, n > .5 ? b.dirt : b.dirt2);
+        else if (dd <= 3 + n * 2) put(i, b.dirt2);
+        else if (dd <= 13 && n2 > .55) put(i, b.dirt2 + '');
+        else put(i, b.deep);
+      } else {
+        if (up <= line) put(i, n > .9 ? b.snow2 : b.snow);
+        else if (up <= line + 3 + n * 3) put(i, n > .45 ? b.rim : b.snow2);
+        else if (dd <= 3 + n * 3) put(i, b.rim);
+        else if (dd <= 8 + n2 * 6) put(i, n2 > .5 ? b.rim2 : (n > .5 ? b.rim : b.deep));
+        else put(i, b.deep);
+      }
+    }
+  }
+  c.putImageData(img, 0, 0);
+  for (let tx = 0; tx < COLS; tx++) for (let ty = 1; ty < ROWS; ty++) {
+    const x = tx * T, y = ty * T;
+    if (room.tiles[ty * COLS + tx] !== SOLID || room.tiles[(ty - 1) * COLS + tx] !== EMPTY) continue;
+    const h = hash2(tx, ty);
+    if (fbm(x / 34, room.biome.length + 21) > .66 && h > .5) {
+      px(x + 2, y - 4, 1, 4, b.grass, c); px(x + 4, y - 6, 1, 6, b.grass, c); px(x + 6, y - 3, 1, 3, b.grass, c);
+    }
+  }
+  for (let tx = 0; tx < COLS; tx++) for (let ty = 0; ty < ROWS - 1; ty++) {
+    if (room.tiles[ty * COLS + tx] !== SOLID || room.tiles[(ty + 1) * COLS + tx] !== EMPTY) continue;
+    const h = hash2(tx + 40, ty);
+    if (h > .35) { const len = 2 + Math.floor(h * 7); px(tx * T + 3, (ty + 1) * T, 2, len, b.snow2, c); px(tx * T + 3, (ty + 1) * T + len, 1, 2, b.snow, c); }
+  }
+  for (let ty = 0; ty < ROWS; ty++) for (let tx = 0; tx < COLS; tx++) {
+    if (room.tiles[ty * COLS + tx] !== SPIKE) continue;
+    const x = tx * T, y = ty * T + 8;
+    for (let k = 0; k < 2; k++) {
+      const ox = x + k * 4;
+      for (let i = 0; i < 6; i++) px(ox + 2 - (5 - i) / 3, y - 1 - i, Math.max(1, (6 - i) * .66), 1, i > 3 ? b.snow : k ? b.snow2 : '#8fd0ff', c);
+    }
+  }
+  return cvs;
+}
+
+function drawCrumble(room, t) {
+  const b = BIOMES[room.biome];
+  for (let ty = 0; ty < ROWS; ty++) for (let tx = 0; tx < COLS; tx++) {
+    if (room.tiles[ty * COLS + tx] !== CRUMBLE) continue;
+    const i = ty * COLS + tx;
+    if (room.crumbled && room.crumbled[i]) continue;
+    const shake = room.crack && room.crack[i] > 0 ? (t % 4 < 2 ? 1 : -1) : 0, x = tx * T + shake, y = ty * T;
+    px(x, y, 8, 5, b.snow2); px(x, y, 8, 2, b.snow); px(x + 1, y + 5, 6, 1, b.rim); px(x + 2, y + 6, 2, 1, b.rim2);
+    px(x + 5, y + 2, 1, 3, b.rim); px(x + 2, y + 1, 1, 2, b.rim);
+  }
+}
+
+function drawCoin(x, y, t) {
+  const f = Math.floor(t / 7 + x) % 4, w = [6, 4, 2, 4][f], yy = y + Math.round(Math.sin(t * .07 + x) * 1.5);
+  px(x + 4 - w / 2, yy + 1, w, 6, '#f4b52a'); px(x + 4 - w / 2 + (w > 2 ? 1 : 0), yy, Math.max(1, w - 2), 8, '#f4b52a');
+  px(x + 4 - w / 2 + 1, yy + 1, 1, 5, '#ffe58a');
+  if (w === 6) px(x + 4, yy + 2, 1, 4, '#b57d13');
+}
+
+function drawCrystal(x, y, t, on) {
+  const yy = y + Math.sin(t * .06) * 1.5;
+  if (!on) { px(x + 3, yy + 3, 2, 2, '#ffffff33'); return; }
+  g.globalCompositeOperation = 'lighter'; disc(x + 4, yy + 4, 8, 'rgba(50,220,130,.15)'); g.globalCompositeOperation = 'source-over';
+  for (let i = 0; i < 5; i++) { px(x + 4 - i, yy + i, i * 2 + 1, 1, i < 2 ? '#d9ffe9' : '#37e38a'); px(x + 4 - i, yy + 9 - i, i * 2 + 1, 1, '#16a862'); }
+}
+
+function drawLamp(x, y, t) {
+  px(x, y - 40, 2, 40, '#3b2526'); px(x - 1, y - 2, 4, 2, '#5a4048');
+  px(x - 3, y - 47, 8, 2, '#c9d4ee'); px(x - 2, y - 45, 6, 6, '#20283f'); px(x - 1, y - 44, 4, 4, '#ffe28a'); px(x - 3, y - 39, 8, 1, '#c9d4ee');
+  px(x - 4, y - 49, 10, 2, '#ffffff');
+  glow(x + 1, y - 42, 26 + Math.sin(t * .05), '110,190,170', .14);
+}
+
+function glow(x, y, r, rgb, a) {
+  const gr = g.createRadialGradient(x, y, 1, x, y, r);
+  gr.addColorStop(0, `rgba(${rgb},${a * 2})`); gr.addColorStop(.5, `rgba(${rgb},${a})`); gr.addColorStop(1, `rgba(${rgb},0)`);
+  g.globalCompositeOperation = 'lighter'; g.fillStyle = gr; g.fillRect(x - r, y - r, r * 2, r * 2); g.globalCompositeOperation = 'source-over';
+}
+
+function drawCabin(x, y) {
+  const w = 100, h = 42, wall = '#4a2d3f', dark = '#33202f';
+  for (let i = 0; i < h; i += 4) { px(x, y - h + i, w, 3, wall); px(x, y - h + i + 3, w, 1, dark); }
+  [0, 22, 44, 66, 96].forEach(o => px(x + o, y - h, 4, h, '#7a4a35'));
+  [[12, 3], [72, 3]].forEach(([o]) => { px(x + o, y - 30, 16, 16, '#1b2740'); px(x + o + 1, y - 29, 6, 6, '#3fd0d6'); px(x + o + 9, y - 29, 6, 6, '#24909e'); px(x + o + 1, y - 22, 6, 7, '#24909e'); px(x + o + 9, y - 22, 6, 7, '#3fd0d6'); });
+  px(x + 44, y - 28, 15, 28, '#2a1a26'); px(x + 46, y - 26, 11, 26, '#19121c');
+  px(x - 8, y - h - 2, w + 16, 3, '#9c6a44');
+  for (let i = 0; i < 24; i++) { const t = i / 24, wd = (1 - t) * (w + 8) / 2 + 2; px(x + w / 2 - wd, y - h - 2 - i, wd * 2, 1, i % 4 === 3 ? '#6e4730' : '#8a5a3c'); }
+  px(x + 76, y - h - 26, 10, 16, '#7d7f8f'); px(x + 76, y - h - 26, 10, 2, '#fff');
+  for (let o = 0; o <= w + 4; o++) {
+    const top = y - h - 26 + Math.abs(o - (w + 4) / 2) / ((w + 4) / 2) * 24, snow = 9 + hash2(o >> 2, 77) * 10;
+    px(x - 2 + o, top, 1, snow, '#ffffff'); px(x - 2 + o, top + snow, 1, 2, '#d8e4ff');
+  }
+  [10, 34, 62, 88].forEach((o, k) => { px(x + o, y - h + 1, 3, 5 + k * 2, '#fff'); px(x + o + 1, y - h + 6 + k * 2, 1, 3, '#d8e4ff'); });
+}
+
+// Penny: a small hiker with copper hair, a green toque, and a long scarf.
+// The scarf is gold when a dash is ready and pale blue when it is spent.
+function drawPenny(p, t, scarf) {
+  const x = Math.round(p.x), y = Math.round(p.y), f = p.face;
+  const col = p.dashes > 0 ? '#ffc93c' : '#7fc6ff';
+  for (let i = scarf.length - 1; i >= 0; i--) {
+    const s = scarf[i], k = i < 2 ? 3 : i < 5 ? 2 : 1;
+    px(s.x, s.y, k, k, i % 3 === 2 ? '#d99a1e' : col);
+  }
+  if (p.flash && t % 6 < 3) return;
+  const running = p.ground && Math.abs(p.vx) > .3, step = running ? Math.floor(t / 5) % 4 : 0;
+  const bob = running && step % 2 ? -1 : 0;
+  const sit = p.sitting;
+  const bx = x, by = y + bob + (sit ? 2 : 0);
+  const leg = '#2b2f4f', boot = '#7a3b2e';
+  if (sit) { px(bx + (f > 0 ? 2 : -1), y + 7, 5, 2, leg); px(bx + (f > 0 ? 6 : -2), y + 7, 2, 2, boot); }
+  else if (!p.ground) { px(bx, y + 6, 2, 2, leg); px(bx + 4, y + 7, 2, 2, leg); px(bx, y + 8, 2, 1, boot); px(bx + 4, y + 8, 2, 1, boot); }
+  else {
+    const l = [0, 1, 0, -1][step];
+    px(bx + 1 + l, y + 6, 2, 2, leg); px(bx + 3 - l, y + 6, 2, 2, leg); px(bx + 1 + l, y + 8, 2, 1, boot); px(bx + 3 - l, y + 8, 2, 1, boot);
+  }
+  px(bx, by + 3, 6, 4, '#2f8f6a'); px(bx + (f > 0 ? 0 : 5), by + 3, 1, 4, '#226e52'); px(bx + 1, by + 6, 4, 1, '#226e52');
+  px(bx, by - 1, 6, 4, '#d8884e'); px(bx - (f > 0 ? 1 : -6), by, 1, 4, '#c8622c'); px(bx + (f > 0 ? 0 : 5), by + 1, 1, 3, '#c8622c');
+  px(bx + (f > 0 ? 1 : 0), by, 5, 3, '#ffd9b0');
+  px(bx + (f > 0 ? 4 : 1), by + 1, 1, 1, '#2a1a26');
+  px(bx - 1, by - 2, 8, 2, '#1f9a78'); px(bx, by - 3, 6, 1, '#33c79c'); px(bx + 2, by - 4, 2, 1, '#fff');
+  px(bx, by + 2, 6, 1, col);
+}
+
+function drawLou(x, y, t) {
+  const blink = t % 180 < 6, bob = Math.sin(t * .04) > .7 ? 1 : 0;
+  px(x - 2, y - 7, 15, 7, '#141822'); px(x - 4, y - 5, 4, 3, '#141822');
+  for (let i = 0; i < 6; i++) for (let j = 0; j < 2; j++) px(x - 1 + i * 2 + j, y - 6 + j * 2, 1, 1, '#eef3ff');
+  px(x + 1, y - 2, 11, 2, '#eef3ff');
+  px(x + 9, y - 11 - bob, 3, 5, '#141822'); px(x + 9, y - 9, 3, 1, '#eef3ff');
+  px(x + 8, y - 15 - bob, 7, 5, '#141822');
+  px(x + 15, y - 13 - bob, 5, 1, '#3a3f4d'); px(x + 15, y - 12 - bob, 3, 1, '#23262e');
+  px(x + 12, y - 13 - bob, 1, 1, blink ? '#141822' : '#e23b3b');
+  px(x + 7, y - 8, 6, 2, '#c8452f'); px(x + 5, y - 7, 2, 4, '#c8452f');
+}
+
+function drawFire(x, y, t) {
+  glow(x, y - 8, 56 + Math.sin(t * .13) * 4 + Math.sin(t * .37) * 2, '255,140,50', .2);
+  px(x - 11, y - 3, 22, 3, '#5a3323'); px(x - 8, y - 5, 16, 3, '#7a4a2e'); px(x - 9, y - 4, 2, 2, '#c99a6b'); px(x + 7, y - 2, 2, 2, '#c99a6b');
+  for (let i = 0; i < 6; i++) {
+    const k = (t * .11 + i * 1.7) % 1 * 0 + Math.sin(t * .23 + i * 2.1), h = 9 + Math.abs(k) * 6 - Math.abs(i - 2.5) * 2;
+    const fx = x - 5 + i * 2;
+    px(fx, y - 3 - h, 2, h, '#e8542c'); px(fx, y - 3 - h * .66, 2, h * .66, '#ffa22e'); px(fx, y - 3 - h * .33, 2, h * .33, '#ffe07a');
+  }
+}
+
+function drawSprite(s) {
+  px(s.x, s.y, s.w || 2, s.h || 2, s.c);
+}
+
+// Bosses are sized to fill the right side of the arena.
+const BOSS_ART = {
+  wantling(x, y, t, hurt) {
+    const body = hurt ? '#ffffff' : '#8a3fd1', dark = hurt ? '#eee' : '#5a2596';
+    const bob = Math.round(Math.sin(t * .06) * 4), yy = y + bob;
+    disc(x, yy + 20, 17, dark); disc(x, yy + 18, 16, body);
+    for (const s of [-1, 1]) {
+      for (let i = 0; i < 12; i++) px(x + s * (11 + i * .4) - 2, yy + 2 - i, 4 - i / 4, 1, i > 8 ? '#ffd76a' : '#e8e0ff');
+      px(x + s * 18 - 2, yy + 26 + Math.sin(t * .1 + s) * 2, 3, 8, dark);
+      px(x + s * 22 - 6, yy + 34 + Math.sin(t * .1 + s) * 2, 12, 13, s < 0 ? '#ff5d8a' : '#3fd0d6');
+      px(x + s * 22 - 3, yy + 31 + Math.sin(t * .1 + s) * 2, 6, 3, '#fff');
+    }
+    disc(x - 6, yy + 14, 5, '#fff'); disc(x + 6, yy + 14, 5, '#fff');
+    [-6, 6].forEach(o => { px(x + o - 2, yy + 11, 4, 1, '#c98a00'); px(x + o - 2, yy + 14, 4, 1, '#c98a00'); px(x + o - 2, yy + 17, 4, 1, '#c98a00'); px(x + o, yy + 10, 1, 9, '#c98a00'); px(x + o - 2, yy + 12, 1, 2, '#c98a00'); px(x + o + 1, yy + 15, 1, 2, '#c98a00'); });
+    px(x - 8, yy + 24, 17, 5, '#2a1040');
+    for (let i = 0; i < 4; i++) px(x - 7 + i * 4, yy + 24, 3, 2, '#fff');
+  },
+  baron(x, y, t, hurt) {
+    const b = hurt ? '#ffffff' : '#d8393f', dark = hurt ? '#ddd' : '#8e2230';
+    const bob = Math.round(Math.sin(t * .05) * 5), yy = y + bob;
+    disc(x, yy + 22, 24, dark); disc(x - 1, yy + 21, 23, b); disc(x - 9, yy + 11, 5, hurt ? '#fff' : '#f47a70');
+    px(x - 16, yy - 4, 32, 3, '#1b1324'); px(x - 10, yy - 22, 20, 18, '#1b1324'); px(x - 10, yy - 8, 20, 3, '#f4b52a');
+    px(x - 13, yy + 13, 9, 3, '#1b1324'); px(x + 5, yy + 13, 9, 3, '#1b1324');
+    disc(x - 8, yy + 19, 3, '#fff'); px(x - 8, yy + 19, 2, 2, '#1b1324');
+    disc(x + 9, yy + 19, 4, '#fff'); px(x + 9, yy + 19, 2, 2, '#1b1324');
+    for (let i = 0; i < 16; i++) px(x + 13, yy + 23 + i, 1, 1, '#f4b52a');
+    px(x - 9, yy + 29, 18, 2, '#1b1324'); px(x - 11, yy + 27, 2, 2, '#1b1324'); px(x + 9, yy + 27, 2, 2, '#1b1324');
+    px(x - 2, yy + 45, 4, 3, dark);
+    for (let i = 0; i < 9; i++) px(x + Math.sin(i * .9 + t * .1) * 2, yy + 47 + i * 2, 1, 2, '#e8e0ff');
+    px(x - 6, yy + 64, 12, 7, '#ffe0a8'); px(x - 2, yy + 66, 4, 3, '#c98a00');
+  },
+  dragon(x, y, t, hurt) {
+    const b = hurt ? '#ffffff' : '#1f7f6b', dark = hurt ? '#ddd' : '#0f4a44', lite = hurt ? '#fff' : '#39c29a';
+    const yy = y + Math.round(Math.sin(t * .05) * 4);
+    for (let i = 0; i < 9; i++) {
+      const sx = x + 30 - i * 2 + Math.sin(i * .9 + t * .04) * 8, sy = yy + 92 - i * 8;
+      disc(sx, sy, 11 - i * .5, dark); disc(sx - 1, sy, 9 - i * .5, b); px(sx - 8 + i * .5, sy - 1, 6, 3, '#f4b52a');
+    }
+    for (const s of [-1, 1]) {
+      const fl = Math.sin(t * .08) * 4;
+      for (let i = 0; i < 4; i++) { px(x + 26 + s * (16 + i * 8), yy + 8 + i * 6 + fl, 20, 14, i % 2 ? '#2b4fa8' : '#3a6be0'); px(x + 26 + s * (16 + i * 8), yy + 11 + i * 6 + fl, 20, 3, '#14224f'); }
+    }
+    disc(x, yy + 22, 17, dark); disc(x, yy + 21, 15, b); px(x - 32, yy + 22, 34, 14, b); px(x - 32, yy + 33, 34, 3, dark);
+    px(x - 32, yy + 22, 34, 2, lite); disc(x - 30, yy + 26, 2, '#0a2a28');
+    px(x - 28, yy + 36, 22, 7, dark); px(x - 26, yy + 36, 3, 3, '#fff'); px(x - 20, yy + 36, 3, 3, '#fff'); px(x - 14, yy + 36, 3, 3, '#fff');
+    for (const o of [-4, 8]) for (let i = 0; i < 12; i++) px(x + o + i * .9, yy + 6 - i, 3, 1, '#f4b52a');
+    disc(x - 6, yy + 15, 5, '#ffe07a'); px(x - 7, yy + 12, 3, 7, '#1b1324');
+    px(x - 14, yy + 9, 12, 2, dark);
+    if (t % 40 < 20) { px(x - 36, yy + 39, 4, 3, '#ff8a2e'); px(x - 38, yy + 37, 2, 2, '#ffd76a'); }
+  }
+};
+
+// Portraits for the dialogue box, as smooth illustrations like a story game's character cards.
+const PORTRAIT = {
+  penny(m) {
+    const brow = m === 'worried' ? '<path d="M56 74l18 6M124 80l18-6" stroke="#6b2f14" stroke-width="5" stroke-linecap="round"/>' : '<path d="M56 78q9-7 19-2M124 76q10-5 19 2" stroke="#6b2f14" stroke-width="5" fill="none" stroke-linecap="round"/>';
+    const mouth = m === 'happy' ? '<path d="M84 134q16 16 32 0z" fill="#8c2e2a" stroke="#3a1a1c" stroke-width="3"/>' : m === 'worried' ? '<path d="M88 138q12-9 24 0" fill="none" stroke="#3a1a1c" stroke-width="4" stroke-linecap="round"/>' : '<path d="M86 134q14 9 28-1" fill="none" stroke="#3a1a1c" stroke-width="4" stroke-linecap="round"/>';
+    return `<svg viewBox="0 0 200 200"><rect width="200" height="200" fill="#ef7f45"/><path d="M0 200v-60l40-30 40 40 40-46 80 50v46z" fill="#d9602e"/>
+    <path d="M24 200q6-46 76-50 70 4 76 50z" fill="#2f8f6a" stroke="#123c30" stroke-width="4"/><path d="M34 176q66 26 132 0l-6-22q-60 18-120 0z" fill="#ffc93c" stroke="#7a5310" stroke-width="4"/>
+    <path d="M28 110q-10 60 6 74l26-10-4-70zM172 110q10 60-6 74l-26-10 4-70z" fill="#c8622c" stroke="#5a2510" stroke-width="4"/>
+    <path d="M44 96q0 62 56 66 56-4 56-66t-56-50q-56-4-56 50z" fill="#ffdcb8" stroke="#5a3020" stroke-width="4"/>
+    <path d="M42 96q4-46 58-44 54-2 58 44-26-4-38-24-6 22-40 26-22 2-38-2z" fill="#d8743a" stroke="#5a2510" stroke-width="4"/>
+    <path d="M34 72q6-54 66-54t66 54z" fill="#1f9a78" stroke="#0c4a3a" stroke-width="4"/><path d="M28 70q72-22 144 0v14q-72-22-144 0z" fill="#33c79c" stroke="#0c4a3a" stroke-width="4"/><circle cx="100" cy="14" r="13" fill="#fff" stroke="#0c4a3a" stroke-width="4"/>
+    ${brow}<ellipse cx="68" cy="100" rx="12" ry="15" fill="#2a1a26"/><ellipse cx="132" cy="100" rx="12" ry="15" fill="#2a1a26"/><circle cx="72" cy="94" r="5" fill="#fff"/><circle cx="136" cy="94" r="5" fill="#fff"/>
+    <ellipse cx="50" cy="122" rx="10" ry="6" fill="#f7a58c"/><ellipse cx="150" cy="122" rx="10" ry="6" fill="#f7a58c"/><path d="M98 118l5 7h-8" fill="#e5a98c"/>${mouth}</svg>`;
+  },
+  lou(m) {
+    const beak = m === 'happy' ? '<path d="M126 92l66 8-66 14z" fill="#2f3440" stroke="#0a0c12" stroke-width="4"/><path d="M126 112l50 2-50 12z" fill="#454b5b" stroke="#0a0c12" stroke-width="4"/>' : '<path d="M126 94l68 14-68 10z" fill="#2f3440" stroke="#0a0c12" stroke-width="4"/>';
+    return `<svg viewBox="0 0 200 200"><rect width="200" height="200" fill="#5ab0d6"/><path d="M0 200v-54q50-22 100-6t100-10v70z" fill="#3f8fbd"/>
+    <path d="M18 200q6-70 70-76 56 0 72 76z" fill="#14171f" stroke="#050609" stroke-width="4"/>
+    <g fill="#eef3ff">${[...Array(12)].map((_, i) => `<rect x="${34 + (i % 6) * 20 + (i > 5 ? 8 : 0)}" y="${166 + (i > 5 ? 16 : 0)}" width="9" height="9"/>`).join('')}</g>
+    <path d="M52 128q50 14 96-2l-2 16q-46 14-92 2z" fill="#c8452f" stroke="#5e1c12" stroke-width="4"/>
+    <path d="M48 126q-10-92 56-92 44 0 44 66 0 28-20 36-40 8-80-10z" fill="#14171f" stroke="#050609" stroke-width="4"/>
+    <g fill="#eef3ff"><path d="M72 116l6 12h-14zM92 118l6 12h-14zM112 118l6 12h-14z"/></g>${beak}
+    <circle cx="104" cy="76" r="15" fill="#c62f2f" stroke="#050609" stroke-width="4"/><circle cx="108" cy="76" r="6" fill="#14171f"/><circle cx="102" cy="71" r="3.5" fill="#fff"/>
+    ${m === 'happy' ? '<path d="M86 56q18-10 36 0" stroke="#3a4050" stroke-width="5" fill="none" stroke-linecap="round"/>' : ''}</svg>`;
+  },
+  wantling(m) {
+    return `<svg viewBox="0 0 200 200"><rect width="200" height="200" fill="#3fd0d6"/><path d="M36 74l-14-62 44 36zM164 74l14-62-44 36z" fill="#e8e0ff" stroke="#3a1a60" stroke-width="4"/>
+    <path d="M18 200q-6-164 82-164t82 164z" fill="#8a3fd1" stroke="#2f1450" stroke-width="4"/><circle cx="66" cy="96" r="26" fill="#fff" stroke="#2f1450" stroke-width="4"/><circle cx="134" cy="96" r="26" fill="#fff" stroke="#2f1450" stroke-width="4"/>
+    <text x="66" y="112" text-anchor="middle" font-size="44" font-weight="800" fill="#c98a00" font-family="sans-serif">$</text><text x="134" y="112" text-anchor="middle" font-size="44" font-weight="800" fill="#c98a00" font-family="sans-serif">$</text>
+    ${m === 'worried' ? '<path d="M64 168q36-26 72 0" stroke="#2a1040" stroke-width="10" fill="none" stroke-linecap="round"/>' : '<path d="M46 142q54 18 108 0-8 38-54 38t-54-38z" fill="#2a1040"/><path d="M58 146l16 4v12zM84 151h16v14zM116 151l16-3v14z" fill="#fff"/>'}</svg>`;
+  },
+  baron(m) {
+    return `<svg viewBox="0 0 200 200"><rect width="200" height="200" fill="#f4b52a"/><circle cx="100" cy="124" r="86" fill="#d8393f" stroke="#5e1420" stroke-width="4"/><circle cx="64" cy="82" r="14" fill="#f47a70"/>
+    <path d="M30 56h140v12H30z" fill="#1b1324"/><path d="M58 0h84v58H58z" fill="#1b1324"/><path d="M58 40h84v12H58z" fill="#f4b52a"/>
+    <path d="M44 ${m === 'worried' ? '100l42-8' : '92l42 8'}M114 ${m === 'worried' ? '92l42 8' : '100l42-8'}" stroke="#1b1324" stroke-width="9" stroke-linecap="round"/>
+    <circle cx="68" cy="116" r="11" fill="#fff"/><circle cx="68" cy="116" r="5" fill="#1b1324"/><circle cx="132" cy="116" r="19" fill="#fff" stroke="#f4b52a" stroke-width="5"/><circle cx="132" cy="116" r="6" fill="#1b1324"/>
+    <path d="${m === 'worried' ? 'M64 176q36-24 72 0' : 'M56 158q44 28 88 0'}" fill="none" stroke="#1b1324" stroke-width="8" stroke-linecap="round"/></svg>`;
+  },
+  dragon(m) {
+    return `<svg viewBox="0 0 200 200"><rect width="200" height="200" fill="#ef5b3a"/><path d="M126 40l34-38 2 54zM78 40l-24-36 2 54z" fill="#f4b52a" stroke="#5e3c0a" stroke-width="4"/>
+    <path d="M200 200V90q-20-56-92-54-66 4-78 62L0 120v62l70 12 16 6z" fill="#1f7f6b" stroke="#0a2a28" stroke-width="4"/><path d="M0 164l74 10 6 26H0z" fill="#0f4a44"/><g fill="#fff"><path d="M10 164l8 18 8-14zM36 168l8 18 8-14zM62 170l8 16 6-14z"/></g>
+    <circle cx="20" cy="136" r="5" fill="#0a2a28"/><circle cx="98" cy="96" r="20" fill="#ffe07a" stroke="#0a2a28" stroke-width="4"/><ellipse cx="94" cy="96" rx="6" ry="17" fill="#1b1324"/>
+    <path d="${m === 'worried' ? 'M70 62l44 12' : 'M70 74l48-14'}" stroke="#0a2a28" stroke-width="10" stroke-linecap="round"/></svg>`;
+  }
+};
+
+// Paycheque mode. Pay stays in this browser's localStorage and is never sent anywhere.
+const RATES = {
+  year: 2026,
+  cpp: { rate: .0595, exempt: 3500, ympe: 74600 },
+  ei: { rate: .0163, mie: 68900 },
+  fed: { low: .14, bpa: 16452, cea: 1501, brackets: [[58523, .14], [117045, .205], [181440, .26], [258482, .29], [Infinity, .33]] },
+  ont: { low: .0505, bpa: 12989, brackets: [[53891, .0505], [107785, .0915], [150000, .1116], [220000, .1216], [Infinity, .1316]] },
+  minWage: 17.95, studentMinWage: 16.90
+};
+const PERIODS = { weekly: 52, biweekly: 26, semimonthly: 24, monthly: 12 };
+const PERIOD_NAMES = { weekly: 'Weekly', biweekly: 'Every 2 weeks', semimonthly: 'Twice a month', monthly: 'Monthly' };
+const SERIES = [
+  { k: 'net', label: 'Take-home', c: '#3987e5', about: 'What lands in your account.' },
+  { k: 'fed', label: 'Federal tax', c: '#d95926', about: 'Income tax for the Government of Canada. If you earn less than the basic personal amount in a year, you can usually get it back by filing a tax return.' },
+  { k: 'ont', label: 'Ontario tax', c: '#199e70', about: 'Income tax for Ontario. It works the same way, with its own basic personal amount.' },
+  { k: 'cpp', label: 'CPP', c: '#c98500', about: 'Canada Pension Plan. It builds your retirement pension. It starts at age 18, so most stubs for 16 and 17 year olds show $0.' },
+  { k: 'ei', label: 'EI', c: '#d55181', about: 'Employment Insurance. It can support you if you lose your job through no fault of your own.' },
+  { k: 'other', label: 'Other', c: '#9085e9', about: 'Things like uniforms, union dues, or benefits.' }
+];
+const money = n => n.toLocaleString('en-CA', { style: 'currency', currency: 'CAD', currencyDisplay: 'narrowSymbol' });
+const whole = n => n.toLocaleString('en-CA', { style: 'currency', currency: 'CAD', currencyDisplay: 'narrowSymbol', maximumFractionDigits: 0 });
+const round2 = n => Math.round(n * 100) / 100;
+
+function bracketTax(income, brackets) {
+  let tax = 0, low = 0;
+  for (const [top, rate] of brackets) { if (income > low) tax += (Math.min(income, top) - low) * rate; low = top; }
+  return tax;
+}
+// A simplified version of how payroll software annualizes one cheque. It leaves out the
+// Ontario Health Premium and surtax, which only matter at higher incomes than part-time pay.
+function estimateDeductions(gross, periods, under18) {
+  const annual = gross * periods, R = RATES;
+  const cppPerPay = under18 ? 0 : Math.max(0, gross - R.cpp.exempt / periods) * R.cpp.rate;
+  const eiPerPay = gross * R.ei.rate;
+  const cppYear = Math.min(cppPerPay * periods, (R.cpp.ympe - R.cpp.exempt) * R.cpp.rate);
+  const eiYear = Math.min(eiPerPay * periods, R.ei.mie * R.ei.rate);
+  const fedYear = Math.max(0, bracketTax(annual, R.fed.brackets) - R.fed.low * (R.fed.bpa + R.fed.cea + cppYear + eiYear));
+  const ontYear = Math.max(0, bracketTax(annual, R.ont.brackets) - R.ont.low * (R.ont.bpa + cppYear + eiYear));
+  return { fed: round2(fedYear / periods), ont: round2(ontYear / periods), cpp: round2(cppPerPay), ei: round2(eiPerPay) };
+}
+function netOf(s) { return round2(s.gross - s.fed - s.ont - s.cpp - s.ei - s.other); }
+
+const SAMPLE_JOBS = ['Maple Lane Grocers', 'Bean Street Cafe', 'Lakeshore Cinemas', 'Spruce & Co. Outfitters', 'Burloak Pizza', 'Halton Hardware'];
+function randomStub() {
+  const pick = a => a[Math.floor(Math.random() * a.length)];
+  const under18 = Math.random() < .75;
+  const freq = pick(['weekly', 'biweekly', 'biweekly']);
+  const wage = pick(under18 ? [RATES.studentMinWage, RATES.minWage, 18.25, 18.5] : [RATES.minWage, 18.25, 18.5, 19, 19.75]);
+  const hoursWeek = 8 + Math.floor(Math.random() * 33) / 2;
+  return makeStub({ job: pick(SAMPLE_JOBS), freq, wage, hoursWeek, vacation: true, under18, sample: true, other: 0 });
+}
+// Stubs saved before this field changed only have hours per pay.
+function weeklyHours(s) { return s.hoursWeek ?? round2(s.hours * PERIODS[s.freq] / 52); }
+function makeStub(f) {
+  const hours = round2(f.hoursWeek * 52 / PERIODS[f.freq]);
+  const earned = round2(f.wage * hours), vac = f.vacation ? round2(earned * .04) : 0, gross = round2(earned + vac);
+  const est = estimateDeductions(gross, PERIODS[f.freq], f.under18);
+  const s = { id: Date.now() + '-' + Math.floor(Math.random() * 1e4), date: new Date().toISOString().slice(0, 10), ...f, hours, earned, vac, gross, ...est, other: f.other || 0 };
+  if (f.actual) Object.assign(s, f.actual);
+  s.net = netOf(s);
+  return s;
+}
+
+const PAY_KEY = 'cm-stubs';
+const P = { stub: null, stubs: [], needs: 50, wants: 30, investPct: 10, rate: 5, years: 20, balance: 150, ready: false, confirmClear: false };
+
+function renderPay() {
+  if (!P.ready) { P.stubs = store.get(PAY_KEY, []); P.stub = P.stubs[0] || randomStub(); fillForm(P.stub); bindPay(); $('payLou').innerHTML = PORTRAIT.lou('happy'); P.ready = true; }
+  renderStub(); renderSaved(); renderBudget(); renderInvest(); renderCredit();
+}
+function fillForm(s) {
+  $('pfJob').value = s.job; $('pfFreq').value = s.freq; $('pfHours').value = weeklyHours(s); $('pfWage').value = s.wage.toFixed(2);
+  $('pfVac').checked = !!s.vacation; $('pfAge').value = s.under18 ? 'under' : 'over';
+  ['Fed', 'Ont', 'Cpp', 'Ei', 'Other'].forEach(k => { $('pf' + k).value = ''; });
+}
+function readForm() {
+  const hoursWeek = parseFloat($('pfHours').value), wage = parseFloat($('pfWage').value), err = $('pfError');
+  if (!(hoursWeek > 0) || !(wage > 0)) { err.textContent = 'Enter your hours a week and hourly pay. Both need to be more than 0.'; err.hidden = false; return null; }
+  err.hidden = true;
+  const num = id => { const v = $(id).value.trim(); return v === '' ? null : Math.max(0, parseFloat(v) || 0); };
+  const actual = {};
+  [['fed', 'pfFed'], ['ont', 'pfOnt'], ['cpp', 'pfCpp'], ['ei', 'pfEi']].forEach(([k, id]) => { const v = num(id); if (v !== null) actual[k] = v; });
+  return makeStub({ job: $('pfJob').value.trim() || 'My job', freq: $('pfFreq').value, hoursWeek, wage, vacation: $('pfVac').checked, under18: $('pfAge').value === 'under', other: num('pfOther') || 0, actual, sample: false });
+}
+function renderStub() {
+  const s = P.stub, per = PERIODS[s.freq];
+  $('stubTitle').textContent = s.job;
+  $('stubTag').textContent = s.sample ? 'Sample stub, made up' : 'Your stub';
+  $('stubMeta').textContent = `Paid ${PERIOD_NAMES[s.freq].toLowerCase()} · ${weeklyHours(s)} hours a week at ${money(s.wage)}`;
+  const rows = [['Regular pay', s.earned]];
+  if (s.vac) rows.push(['Vacation pay (4%)', s.vac]);
+  $('stubEarn').innerHTML = rows.map(([a, b]) => `<tr><th scope="row">${a}</th><td>${money(b)}</td></tr>`).join('') + `<tr class="sum"><th scope="row">Gross pay</th><td>${money(s.gross)}</td></tr>`;
+  const ded = SERIES.filter(x => x.k !== 'net' && (s[x.k] > 0 || x.k !== 'other'));
+  $('stubDed').innerHTML = ded.map(x => `<tr><th scope="row">${x.label}</th><td>${money(s[x.k])}</td></tr>`).join('') + `<tr class="sum"><th scope="row">Take-home pay</th><td>${money(s.net)}</td></tr>`;
+  const keep = s.gross ? Math.round(s.net / s.gross * 100) : 0;
+  $('stubLine').textContent = `You keep ${keep}¢ of every dollar you earn on this cheque.`;
+  const parts = SERIES.filter(x => s[x.k] > 0);
+  const bar = $('splitBar'); bar.textContent = '';
+  parts.forEach(x => {
+    const d = document.createElement('div'); d.className = 'seg'; d.style.flex = `${s[x.k]} 1 0`; d.style.background = x.c; d.tabIndex = 0;
+    d.setAttribute('role', 'img'); d.setAttribute('aria-label', `${x.label}: ${money(s[x.k])}`);
+    const tip = `<b>${x.label}</b>${money(s[x.k])} · ${(s[x.k] / s.gross * 100).toFixed(1)}%`;
+    d.addEventListener('pointerenter', e => showTip(e, tip)); d.addEventListener('pointermove', moveTip); d.addEventListener('pointerleave', hideTip);
+    d.addEventListener('focus', () => showTipAt(d, tip)); d.addEventListener('blur', hideTip);
+    bar.appendChild(d);
+  });
+  $('splitLegend').innerHTML = SERIES.filter(x => s[x.k] > 0 || x.k === 'cpp').map(x =>
+    `<li><i style="background:${x.c}"></i><div><b>${x.label}</b> <span class="amt">${money(s[x.k])}</span><p>${x.about}</p></div></li>`).join('');
+  $('estNote').hidden = !!s.actual && Object.keys(s.actual).length === 4;
+  $('annual').textContent = `At this pace you would earn about ${whole(s.gross * per)} a year.` +
+    (s.gross * per < RATES.fed.bpa + RATES.fed.cea ? ' That is below the federal basic personal amount, so most or all income tax taken off is refundable when you file a return.' : '');
+}
+function renderSaved() {
+  const list = $('savedList'), s = P.stubs;
+  $('savedEmpty').hidden = s.length > 0; $('clearWrap').hidden = !s.length; $('savedChart').hidden = s.length < 2;
+  list.textContent = '';
+  s.forEach(st => {
+    const li = document.createElement('li');
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'link'; b.textContent = `${st.date} · ${st.job} · ${money(st.net)}`;
+    b.onclick = () => { P.stub = st; fillForm(st); renderPay(); };
+    const del = document.createElement('button'); del.type = 'button'; del.className = 'link dim'; del.textContent = 'Delete'; del.setAttribute('aria-label', `Delete stub from ${st.date}`);
+    del.onclick = () => { P.stubs = P.stubs.filter(x => x.id !== st.id); persist(); renderSaved(); };
+    li.append(b, del); list.appendChild(li);
+  });
+  if (s.length > 1) {
+    const recent = [...s].slice(0, 10).reverse(), max = Math.max(...recent.map(x => x.net));
+    const box = $('savedChart'); box.textContent = '';
+    recent.forEach(st => {
+      const c = document.createElement('div'); c.className = 'col'; c.tabIndex = 0;
+      const bar = document.createElement('i'); bar.style.height = Math.max(3, st.net / max * 100) + '%';
+      c.appendChild(bar); c.setAttribute('aria-label', `${st.date}: ${money(st.net)} take-home`);
+      const tip = `<b>${st.date}</b>${money(st.net)} take-home`;
+      c.addEventListener('pointerenter', e => showTip(e, tip)); c.addEventListener('pointermove', moveTip); c.addEventListener('pointerleave', hideTip);
+      box.appendChild(c);
+    });
+  }
+}
+function persist() {
+  const ok = store.set(PAY_KEY, P.stubs);
+  $('saveNote').textContent = ok ? 'Saved on this device only. It never leaves this browser.' : 'This browser is blocking storage, so stubs will vanish when you close the page.';
+}
+function renderBudget() {
+  const net = P.stub.net, saves = 100 - P.needs - P.wants;
+  const parts = [['Needs', P.needs, '#3987e5', 'Bus fare, phone, school costs'], ['Wants', P.wants, '#d95926', 'Food out, games, clothes you like'], ['Savings', saves, '#199e70', 'Goals, emergencies, future you']];
+  $('bNeedsV').textContent = P.needs + '%'; $('bWantsV').textContent = P.wants + '%'; $('bWants').max = 100 - P.needs;
+  $('budgetBar').innerHTML = parts.filter(p => p[1] > 0).map(p => `<div class="seg" style="flex:${p[1]} 1 0;background:${p[2]}"></div>`).join('');
+  $('budgetRows').innerHTML = parts.map(p => `<li><i style="background:${p[2]}"></i><div><b>${p[0]}</b> <span class="amt">${money(net * p[1] / 100)}</span><p>${p[1]}% of this cheque. ${p[3]}.</p></div></li>`).join('');
+}
+function growth(c, perYear, rate, years) {
+  const out = [{ y: 0, put: 0, val: 0 }]; let bal = 0, put = 0;
+  for (let y = 1; y <= years; y++) { for (let i = 0; i < perYear; i++) { bal = bal * (1 + rate / 100 / perYear) + c; put += c; } out.push({ y, put, val: bal }); }
+  return out;
+}
+function renderInvest() {
+  const s = P.stub, per = PERIODS[s.freq], c = s.net * P.investPct / 100;
+  $('iPctV').textContent = `${P.investPct}% (${money(c)} a cheque)`; $('iRateV').textContent = P.rate + '% a year'; $('iYearsV').textContent = P.years + ' years';
+  const data = growth(c, per, P.rate, P.years), end = data[data.length - 1];
+  const later = P.years > 5 ? growth(c, per, P.rate, P.years - 5).pop().val : 0;
+  $('iTotal').textContent = whole(end.val);
+  $('iSplit').textContent = `You put in ${whole(end.put)}. Interest earned ${whole(end.val - end.put)}.`;
+  $('iWait').textContent = P.years > 5 ? `Start 5 years later and you end with ${whole(later)}. Waiting costs ${whole(end.val - later)}.` : '';
+  drawGrowth(data);
+}
+function drawGrowth(data) {
+  const svg = $('growthChart'), w = 640, h = 260, l = 70, r = 28, t = 14, b = 30;
+  const max = Math.max(data[data.length - 1].val, 1), step = niceStep(max), top = Math.ceil(max / step) * step;
+  const X = y => l + y / (data.length - 1) * (w - l - r), Y = v => t + (1 - v / top) * (h - t - b);
+  const area = (a, bf) => 'M' + data.map(d => `${X(d.y)},${Y(a(d))}`).join('L') + 'L' + [...data].reverse().map(d => `${X(d.y)},${Y(bf(d))}`).join('L') + 'Z';
+  let grid = '';
+  for (let v = 0; v <= top + 1; v += step) grid += `<line x1="${l}" x2="${w - r}" y1="${Y(v)}" y2="${Y(v)}" class="gridl"/><text x="${l - 8}" y="${Y(v) + 4}" text-anchor="end" class="axis">${whole(v)}</text>`;
+  const ys = data.length - 1, tickEvery = ys > 20 ? 10 : ys > 8 ? 5 : ys > 3 ? 2 : 1;
+  for (let y = 0; y <= ys; y += tickEvery) grid += `<text x="${X(y)}" y="${h - 9}" text-anchor="middle" class="axis">${y === 0 ? 'Today' : y + ' yr'}</text>`;
+  svg.innerHTML = grid + `<path d="${area(d => d.put, () => 0)}" fill="#3987e5"/><path d="${area(d => d.val, d => d.put)}" fill="#199e70"/>
+    <path d="M${data.map(d => `${X(d.y)},${Y(d.put)}`).join('L')}" stroke="#1d1518" stroke-width="2" fill="none"/>
+    <line id="gCross" y1="${t}" y2="${h - b}" class="cross" visibility="hidden"/><rect x="${l}" y="${t}" width="${w - l - r}" height="${h - t - b}" fill="transparent" id="gHit"/>`;
+  const hit = svg.querySelector('#gHit'), cross = svg.querySelector('#gCross');
+  hit.onpointermove = e => {
+    const box = svg.getBoundingClientRect(), vx = (e.clientX - box.left) / box.width * w;
+    const y = clamp(Math.round((vx - l) / (w - l - r) * (data.length - 1)), 0, data.length - 1), d = data[y];
+    cross.setAttribute('x1', X(y)); cross.setAttribute('x2', X(y)); cross.setAttribute('visibility', 'visible');
+    showTip(e, `<b>${y ? 'Year ' + y : 'Today'}</b>${whole(d.val)} total<br>${whole(d.put)} put in<br>${whole(d.val - d.put)} interest`);
+  };
+  hit.onpointerleave = () => { cross.setAttribute('visibility', 'hidden'); hideTip(); };
+}
+function niceStep(max) { const p = 10 ** Math.floor(Math.log10(max)), n = max / p; return (n <= 2 ? .5 : n <= 5 ? 1 : 2) * p; }
+function renderCredit() {
+  const limit = 500, b = P.balance, pct = Math.round(b / limit * 100), interest = b * .2099 / 12;
+  $('cBalV').textContent = money(b);
+  $('cPct').textContent = pct + '%';
+  $('cFill').style.width = pct + '%';
+  $('cMsg').textContent = pct <= 30 ? 'That is under the common 30% guideline.' : 'That is over the common 30% guideline. A lower balance looks better to lenders.';
+  $('cInt').textContent = `If you carry ${money(b)} past the due date at 20.99% a year, interest costs about ${money(interest)} this month. Pay the full balance on time and it costs $0.`;
+}
+function bindPay() {
+  $('payForm').addEventListener('submit', e => { e.preventDefault(); const s = readForm(); if (s) { P.stub = s; renderPay(); } });
+  $('btnSaveStub').onclick = () => { const s = readForm(); if (!s) return; P.stub = s; P.stubs = [s, ...P.stubs]; persist(); renderPay(); };
+  $('btnRandom').onclick = () => { P.stub = randomStub(); fillForm(P.stub); renderPay(); };
+  $('btnClear').onclick = () => {
+    if (!P.confirmClear) { P.confirmClear = true; $('btnClear').textContent = 'Press again to delete every stub'; return; }
+    P.confirmClear = false; $('btnClear').textContent = 'Delete all my stubs'; P.stubs = []; store.del(PAY_KEY); $('saveNote').textContent = 'All stubs deleted from this device.'; renderSaved();
+  };
+  const slider = (id, key, fn) => { $(id).addEventListener('input', e => { P[key] = +e.target.value; fn(); }); };
+  slider('bNeeds', 'needs', () => { P.wants = Math.min(P.wants, 100 - P.needs); $('bWants').value = P.wants; renderBudget(); });
+  slider('bWants', 'wants', renderBudget);
+  slider('iPct', 'investPct', renderInvest); slider('iRate', 'rate', renderInvest); slider('iYears', 'years', renderInvest);
+  slider('cBal', 'balance', renderCredit);
+}
+
+const tipEl = () => $('tip');
+function showTip(e, html) { const t = tipEl(); t.innerHTML = html; t.hidden = false; moveTip(e); }
+function moveTip(e) { const t = tipEl(), x = Math.min(e.clientX + 14, innerWidth - t.offsetWidth - 8); t.style.left = Math.max(8, x) + 'px'; t.style.top = Math.max(8, e.clientY - t.offsetHeight - 10) + 'px'; }
+function showTipAt(el, html) { const b = el.getBoundingClientRect(); showTip({ clientX: b.left, clientY: b.top }, html); }
+function hideTip() { tipEl().hidden = true; }
+if (typeof module !== 'undefined') module.exports = { estimateDeductions, growth };
+
+// Input, sound, dialogue, the climb, campfires, boss fights, and the main loop.
+const $ = id => document.getElementById(id);
+const store = {
+  get(k, d) { try { const v = localStorage.getItem(k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } },
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch (e) { return false; } },
+  del(k) { try { localStorage.removeItem(k); } catch (e) { /* storage blocked */ } }
+};
+
+/* ---------- Input ---------- */
+const KEYS = { ArrowLeft: 'left', a: 'left', A: 'left', ArrowRight: 'right', d: 'right', D: 'right', ArrowUp: 'up', w: 'up', W: 'up', ArrowDown: 'down', s: 'down', S: 'down',
+  ' ': 'jump', z: 'jump', Z: 'jump', c: 'jump', C: 'jump', x: 'dash', X: 'dash', Shift: 'dash', k: 'dash', K: 'dash' };
+const held = {}, tapped = {};
+function press(a) { if (!held[a]) tapped[a] = true; held[a] = true; }
+function release(a) { held[a] = false; }
+function readInput() {
+  const i = { left: !!held.left, right: !!held.right, up: !!held.up, down: !!held.down, jump: !!held.jump, jumpP: !!tapped.jump, dashP: !!tapped.dash };
+  tapped.jump = tapped.dash = false;
+  return i;
+}
+addEventListener('keydown', e => {
+  if (S.mode === 'pay' || S.mode === 'title') return;
+  if (e.target.matches && e.target.matches('input,select,textarea')) return;
+  const a = KEYS[e.key];
+  if (a || e.key === 'Enter') e.preventDefault();
+  if (e.repeat) return;
+  if (dlg.open) { dialogKey(e); return; }
+  if (a) press(a);
+});
+addEventListener('keyup', e => { const a = KEYS[e.key]; if (a) release(a); });
+addEventListener('blur', () => Object.keys(held).forEach(release));
+document.querySelectorAll('[data-pad]').forEach(b => {
+  const a = b.dataset.pad;
+  b.addEventListener('pointerdown', e => { e.preventDefault(); if (dlg.open && a === 'jump') dialogAdvance(); else press(a); });
+  ['pointerup', 'pointerleave', 'pointercancel'].forEach(n => b.addEventListener(n, () => release(a)));
+});
+
+/* ---------- Sound ---------- */
+let ac = null, noiseBuf = null, muted = store.get('cm-muted', false), fireGain = null;
+function audio() {
+  if (ac || muted) return ac;
+  try {
+    ac = new (window.AudioContext || window.webkitAudioContext)();
+    noiseBuf = ac.createBuffer(1, ac.sampleRate, ac.sampleRate);
+    const d = noiseBuf.getChannelData(0);
+    for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    const n = ac.createBufferSource(); n.buffer = noiseBuf; n.loop = true;
+    const f = ac.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 420;
+    fireGain = ac.createGain(); fireGain.gain.value = 0;
+    n.connect(f); f.connect(fireGain); fireGain.connect(ac.destination); n.start();
+  } catch (e) { ac = null; }
+  return ac;
+}
+function tone(freq, dur, type = 'square', vol = .05, slide = 0) {
+  if (muted || !audio()) return;
+  const o = ac.createOscillator(), a = ac.createGain(), t = ac.currentTime;
+  o.type = type; o.frequency.setValueAtTime(freq, t);
+  if (slide) o.frequency.exponentialRampToValueAtTime(Math.max(30, freq + slide), t + dur);
+  a.gain.setValueAtTime(vol, t); a.gain.exponentialRampToValueAtTime(.0001, t + dur);
+  o.connect(a); a.connect(ac.destination); o.start(t); o.stop(t + dur);
+}
+const sfx = {
+  jump: () => tone(300, .1, 'square', .03, 240), dash: () => tone(560, .16, 'sawtooth', .04, -340), coin: () => { tone(988, .06, 'square', .03); setTimeout(() => tone(1319, .12, 'square', .03), 60); },
+  die: () => tone(320, .32, 'sawtooth', .05, -250), crystal: () => tone(660, .18, 'triangle', .07, 420), hit: () => tone(140, .2, 'square', .07, -80),
+  right: () => [523, 659, 784].forEach((f, i) => setTimeout(() => tone(f, .14, 'square', .04), i * 70)), wrong: () => tone(196, .3, 'sawtooth', .05, -90),
+  win: () => [523, 659, 784, 1047, 1319].forEach((f, i) => setTimeout(() => tone(f, .22, 'triangle', .08), i * 110)), talk: who => tone(who === 'lou' ? 240 : who === 'penny' ? 410 : 160, .035, 'triangle', .025)
+};
+function setMuted(m) { muted = m; store.set('cm-muted', m); $('mute').textContent = m ? 'Sound off' : 'Sound on'; if (m && fireGain) fireGain.gain.value = 0; }
+
+/* ---------- Dialogue box ---------- */
+const dlg = { open: false, text: [], shown: 0, done: false, resolve: null, who: '', tick: 0, choice: null };
+function buildChars(text) {
+  const out = [];
+  let cls = '';
+  for (const ch of text) {
+    if (ch === '{') { cls = 'key'; continue; } if (ch === '[') { cls = 'num'; continue; }
+    if (ch === '}' || ch === ']') { cls = ''; continue; }
+    out.push({ ch, cls });
+  }
+  return out;
+}
+function showLine(who, mood, text) {
+  const sp = SPEAKERS[who];
+  document.body.classList.add('dlg-on');
+  $('dialog').hidden = false; dlg.open = true; document.body.classList.remove('asking');
+  $('dialog').dataset.side = sp.side;
+  $('portrait').innerHTML = PORTRAIT[who](mood);
+  $('who').textContent = sp.name;
+  $('portrait').classList.remove('bump'); void $('portrait').offsetWidth; $('portrait').classList.add('bump');
+  const line = $('line'); line.textContent = ''; line.setAttribute('aria-label', text.replace(/[{}\[\]]/g, ''));
+  dlg.text = buildChars(text).map(c => {
+    const s = document.createElement('span'); s.textContent = c.ch; s.className = 'ch ' + c.cls; line.appendChild(s); return s;
+  });
+  dlg.shown = 0; dlg.done = false; dlg.who = who; dlg.tick = 0; dlg.listen = false;
+  $('caret').hidden = true; $('choices').hidden = true; $('choices').textContent = '';
+}
+function tickDialogue() {
+  if (dlg.open && dlg.done && dlg.listen && S.t >= dlg.readUntil) $('caret').hidden = false;
+  if (!dlg.open || dlg.done) return;
+  if (dlg.tick > 0) { dlg.tick--; return; }
+  const c = dlg.text[dlg.shown];
+  if (!c) { finishLine(); return; }
+  c.classList.add('on'); dlg.shown++;
+  const ch = c.textContent;
+  dlg.tick = /[.?!]/.test(ch) ? 7 : ch === ',' ? 4 : .6;
+  dlg.tick = dlg.tick < 1 ? (dlg.shown % 2) : dlg.tick;
+  if (dlg.shown % 3 === 0 && ch !== ' ') sfx.talk(dlg.who);
+}
+function finishLine() {
+  dlg.text.forEach(c => c.classList.add('on'));
+  dlg.shown = dlg.text.length; dlg.done = true;
+  if (dlg.afterType) { const f = dlg.afterType; dlg.afterType = null; f(); } else $('caret').hidden = !!dlg.listen;
+}
+function dialogAdvance() {
+  if (dlg.choice) return;
+  if (dlg.listen) { if (!dlg.done || S.t < dlg.readUntil) return; }
+  else if (!dlg.done) { finishLine(); return; }
+  if (dlg.resolve) { const r = dlg.resolve; dlg.resolve = null; r(); }
+}
+function dialogKey(e) {
+  if (dlg.choice) {
+    const n = parseInt(e.key, 10), btns = [...$('choices').children];
+    if (n >= 1 && n <= btns.length) { btns[n - 1].click(); return; }
+    const dir = { ArrowDown: 1, s: 1, ArrowRight: 1, d: 1, ArrowUp: -1, w: -1, ArrowLeft: -1, a: -1 }[e.key];
+    const at = btns.indexOf(document.activeElement);
+    if (dir) btns[(Math.max(at, 0) + dir + btns.length) % btns.length].focus();
+    else if (e.key === 'Enter' || e.key === ' ') btns[Math.max(at, 0)].click();
+    return;
+  }
+  if (e.key === 'Enter' || e.key === ' ' || e.key === 'z' || e.key === 'e' || e.key === 'E') dialogAdvance();
+}
+$('dialog').addEventListener('click', e => { if (!e.target.closest('#choices')) dialogAdvance(); });
+
+function closeDialog() { $('dialog').hidden = true; dlg.open = false; document.body.classList.remove('dlg-on', 'asking'); Object.keys(held).forEach(release); }
+// listen = true means a lesson: the line can't be skipped and stays up for a minimum reading time.
+const sayOne = (l, listen) => new Promise(res => {
+  showLine(l[0], l[1], l[2]); dlg.resolve = res;
+  if (listen) { dlg.listen = true; dlg.readUntil = S.t + Math.round(l[2].length * 2.4); }
+});
+async function say(lines, listen) { for (const l of lines) await sayOne(l, listen); closeDialog(); }
+
+// Shows a question or prompt with buttons. Resolves with the chosen index.
+function choose(who, mood, text, options, grid) {
+  return new Promise(res => {
+    showLine(who, mood, text);
+    dlg.afterType = () => {
+      const box = $('choices'); box.hidden = false; box.className = grid ? 'grid' : '';
+      document.body.classList.toggle('asking', !!grid);
+      options.forEach((o, i) => {
+        const b = document.createElement('button'); b.type = 'button';
+        b.innerHTML = `<kbd>${i + 1}</kbd><span></span>`; b.lastChild.textContent = o;
+        b.addEventListener('click', () => { dlg.choice = null; res(i); });
+        box.appendChild(b);
+      });
+      dlg.choice = true; box.firstChild.focus();
+    };
+  });
+}
+const shuffle = a => { a = [...a]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+async function askQuestion(who, q) {
+  const opts = shuffle([q.a, ...q.w]);
+  const i = await choose(who, 'neutral', q.q, opts, true);
+  return { right: opts[i] === q.a, picked: opts[i] };
+}
+
+/* ---------- Game state ---------- */
+const S = { mode: 'title', t: 0, step: 0, room: null, terrain: null, p: null, scarf: [], fx: [], snow: [], shake: 0, coins: 0, piggy: 0, bonus: 0, hearts: 5, deaths: 0, roomDeaths: 0, right: 0, tried: 0, startedAt: 0, frozen: true, boss: null, shots: [], wipe: 0, wipeDir: 0, taken: new Set(), crystals: [], decor: null };
+const SAVE_KEY = 'cm-climb';
+function saveClimb() { store.set(SAVE_KEY, { step: S.step, coins: S.coins, piggy: S.piggy, bonus: S.bonus, deaths: S.deaths, right: S.right, tried: S.tried, easy: S.easy }); }
+
+for (let i = 0; i < 120; i++) S.snow.push({ x: Math.random() * 640, y: Math.random() * 360, s: .25 + Math.random() * .8, d: Math.random() > .7 ? 2 : 1 });
+
+function loadRoom(id) {
+  const def = ROOM_DEFS[id], r = buildRoom(def);
+  r.id = id; r.crumbled = new Uint8Array(COLS * ROWS); r.crack = new Int16Array(COLS * ROWS);
+  S.room = r; S.terrain = bakeTerrain(r); S.shots = []; S.fx = []; S.roomDeaths = 0; S.taken = new Set(); S.safe = null;
+  S.crystals = r.refills.map(([x, y]) => ({ x: x * T, y: y * T, cd: 0 }));
+  spawnPlayer();
+  $('skip').hidden = true; $('toEasy').hidden = true;
+  showHint(r.hint || '');
+  $('place').textContent = r.name || BIOME_NAMES[r.biome];
+}
+function spawnPlayer() {
+  const [sx, sy] = S.room.spawn;
+  const p = newPlayer(S.safe ? S.safe.x : sx * T, S.safe ? S.safe.y : sy * T - 9);
+  p.easy = !!S.easy; if (p.easy) p.dashes = 2;
+  S.p = p; S.scarf = []; for (let i = 0; i < 8; i++) S.scarf.push({ x: p.x + 2, y: p.y + 2 });
+  S.room.crumbled.fill(0); S.room.crack.fill(0);
+}
+function showHint(t) { const h = $('hint'); h.textContent = t; h.hidden = !t; }
+function burst(x, y, c, n, sp = 1.6) { for (let i = 0; i < n; i++) { const a = Math.random() * 6.28, v = Math.random() * sp; S.fx.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: 16 + Math.random() * 16, c }); } }
+const wait = f => new Promise(res => { const end = S.t + f; S.waiters.push({ end, res }); });
+S.waiters = [];
+
+function wipeTo(fn) {
+  return new Promise(res => { S.wipeDir = 1; S.wipe = 0; S.wipeMid = () => { fn(); S.wipeDir = -1; res(); }; });
+}
+
+/* ---------- The climb ---------- */
+async function runStep() {
+  const st = STEPS[S.step]; saveClimb(); updateHud();
+  if (st.end) return ending();
+  if (st.boss) return bossFight(st.boss);
+  await wipeTo(() => { loadRoom(st.room); S.frozen = false; S.mode = 'play'; S.exitBusy = false; updateHud(); });
+  if (st.room === 'cabin') S.introPending = true;
+}
+async function nextStep() { S.step++; await runStep(); }
+
+function updatePlay() {
+  const p = S.p, r = S.room;
+  if (S.frozen) { readInput(); return; }
+  const wasGround = p.ground, inp = readInput();
+  stepPlayer(p, inp, r);
+  if (p.justJumped) { sfx.jump(); burst(p.x + 3, p.y + 9, '#ffffff', 5, .8); p.justJumped = false; }
+  if (p.justDashed) { sfx.dash(); S.shake = 3; p.justDashed = false; }
+  if (p.dashing) S.fx.push({ ghost: true, x: p.x, y: p.y, life: 12, face: p.face });
+  if (!wasGround && p.ground) burst(p.x + 3, p.y + 9, '#dfe9ff', 3, .6);
+  scarfStep(p);
+
+  if (p.ground) {
+    const tx0 = Math.floor(p.x / T), tx1 = Math.floor((p.x + p.w - 1) / T), ty = Math.floor((p.y + p.h) / T);
+    for (let tx = tx0; tx <= tx1; tx++) if (tileAt(r, tx, ty) === CRUMBLE) { const i = ty * COLS + tx; if (!r.crack[i]) r.crack[i] = 34; }
+  }
+  for (let i = 0; i < r.crack.length; i++) {
+    if (r.crack[i] > 0 && --r.crack[i] === 0) { r.crumbled[i] = 1; r.crack[i] = -150; burst((i % COLS) * T + 4, Math.floor(i / COLS) * T + 4, '#d8e4ff', 5); }
+    else if (r.crack[i] < 0 && ++r.crack[i] === 0) r.crumbled[i] = 0;
+  }
+  r.coins.forEach(([cx, cy], i) => {
+    if (S.taken.has(i)) return;
+    if (Math.abs(p.x + 3 - cx * T - 4) < 8 && Math.abs(p.y + 4 - cy * T - 4) < 9) { S.taken.add(i); S.coins++; sfx.coin(); burst(cx * T + 4, cy * T + 4, '#ffe58a', 6, 1); updateHud(); }
+  });
+  S.crystals.forEach(c => {
+    if (c.cd > 0) { c.cd--; return; }
+    if (Math.abs(p.x + 3 - c.x - 4) < 9 && Math.abs(p.y + 4 - c.y - 4) < 9 && p.dashes < (p.easy ? 2 : 1)) { p.dashes++; c.cd = 150; sfx.crystal(); burst(c.x + 4, c.y + 4, '#37e38a', 8); }
+  });
+
+  if (S.introPending && !S.wipeDir) { S.introPending = false; runScene(() => say([...INTRO, ...controlLines()])); return; }
+  if (S.easy && p.ground && !p.dashing) {
+    const ty = Math.floor((p.y + p.h) / T);
+    if (tileAt(r, Math.floor(p.x / T), ty) === SOLID && tileAt(r, Math.floor((p.x + p.w - 1) / T), ty) === SOLID) S.safe = { x: p.x, y: p.y };
+  }
+  if (r.camp && !S.campDone && p.x >= r.camp * T - 14) { campfire(STEPS[S.step].camp); return; }
+  if (p.dead && !S.mode.startsWith('boss')) {
+    sfx.die(); burst(p.x + 3, p.y + 4, '#ffc93c', 16, 2.4); S.shake = 6; S.deaths++; S.roomDeaths++;
+    if (S.roomDeaths >= 8) $('skip').hidden = false;
+    if (S.roomDeaths >= 5 && !S.easy) $('toEasy').hidden = false;
+    p.dead = false; S.frozen = true;
+    wait(22).then(() => { spawnPlayer(); S.frozen = false; });
+  }
+  if (p.exited && !S.exitBusy) { S.exitBusy = true; S.campDone = false; nextStep(); }
+}
+function scarfStep(p) {
+  const s = S.scarf;
+  let px0 = p.x + (p.face > 0 ? 1 : 3), py0 = p.y + 2;
+  for (let i = 0; i < s.length; i++) {
+    const tx = px0 - p.face * 2 + Math.sin(S.t * .15 + i) * .4, ty = py0 + .6;
+    s[i].x += (tx - s[i].x) * .55; s[i].y += (ty - s[i].y) * .55;
+    px0 = s[i].x; py0 = s[i].y;
+  }
+}
+async function runScene(fn) { S.frozen = true; await fn(); S.frozen = false; }
+
+/* ---------- Campfires ---------- */
+async function campfire(n) {
+  S.campDone = true; S.frozen = true;
+  const p = S.p, c = CAMPS[n];
+  p.vx = 0; p.sitting = true; p.face = 1; p.ground = true;
+  if (fireGain && !muted) fireGain.gain.value = .05;
+  showHint('');
+  $('place').textContent = `Campfire: ${c.topic}`;
+  if (S.piggy > 0) {
+    const old = S.piggy; S.piggy = Math.round(S.piggy * 1.1 * 10) / 10;
+    await say([['lou', 'happy', `Your piggy jar grew from [${old}] to [${S.piggy}] coins. That's [10%] interest. Real accounts pay far less, but you get the idea.`]]);
+  }
+  await say(c.lesson, true);
+  for (;;) {
+    const r = await askQuestion('lou', c.practice);
+    if (r.right) { sfx.right(); S.coins += 5; updateHud(); await say([['lou', 'happy', `Right. ${c.practice.why} Take [5] coins for that.`]]); break; }
+    sfx.wrong();
+    await say([['lou', 'neutral', `Not quite. ${c.practice.why}`]]);
+    const again = await choose('lou', 'neutral', 'Want to hear the lesson again?', ['Yes, one more time', 'No, let me try the question again']);
+    if (again === 0) await say(c.lesson, true);
+  }
+  await piggyChoice();
+  await say([['lou', 'neutral', n === 3 ? "Last climb. You've got this." : 'Head right when you are ready. Remember what we talked about.']]);
+  if (fireGain) fireGain.gain.value = 0;
+  p.sitting = false; S.frozen = false; updateHud(); saveClimb();
+  $('place').textContent = S.room.name;
+}
+async function piggyChoice() {
+  const c = S.coins, opts = [`Save all ${c} coins (grows 10% by the next camp)`];
+  if (c >= 10) opts.push('Cocoa for 10 coins (+1 heart next fight), save the rest');
+  if (c >= 20) opts.push('Cocoa and trail mix for 20 coins (+2 hearts next fight), save the rest');
+  opts.push('Keep all your coins in your pocket');
+  const i = await choose('lou', 'neutral', `You have [${c}] coins. Spend now or save for later?`, opts);
+  const label = opts[i];
+  if (label.startsWith('Save all')) { S.piggy += c; S.coins = 0; }
+  else if (label.startsWith('Cocoa and')) { S.bonus = 2; S.piggy += c - 20; S.coins = 0; }
+  else if (label.startsWith('Cocoa')) { S.bonus = 1; S.piggy += c - 10; S.coins = 0; }
+  updateHud();
+}
+
+/* ---------- Boss fights ---------- */
+const baseHearts = () => S.easy ? 7 : 5;
+function setupBoss(n) {
+  const b = BOSSES[n];
+  loadRoom(b.room);
+  S.boss = { ...b, n, hpLeft: b.hp, x: 262, y: b.low, hurt: 0, phase: 'talk', pattern: 0, spawn: 0, dying: 0 };
+  S.hearts = baseHearts() + S.bonus;
+  S.mode = 'boss'; S.frozen = true; S.queue = shuffle(b.q);
+  $('place').textContent = b.name; S.dodgeEnd = 0;
+  updateHud();
+}
+async function bossFight(n) {
+  await wipeTo(() => setupBoss(n));
+  const b = S.boss;
+  await say(b.intro);
+  for (;;) {
+    while (b.hpLeft > 0 && S.hearts > 0) {
+      if (!S.queue.length) S.queue = shuffle(b.q);
+      const q = S.queue.shift();
+      S.tried++;
+      const r = await askQuestion(b.key, q);
+      closeDialog();
+      if (r.right) {
+        S.right++; sfx.right();
+        await coinBolt();
+        await say([['lou', 'happy', q.why]]);
+      } else {
+        sfx.wrong(); S.queue.push(q); hurtPlayer(true);
+        await say([['lou', 'neutral', `The answer is ${q.a}. ${q.why}`]]);
+      }
+      if (b.hpLeft > 0 && S.hearts > 0) await dodgeRound(b);
+    }
+    if (S.hearts > 0) break;
+    await say([['lou', 'neutral', "Out of hearts. Fall back, catch your breath, and try again. Every question you missed is coming back."]]);
+    await wipeTo(() => { const q = S.queue; setupBoss(n); S.queue = q.length ? q : shuffle(b.q); });
+    Object.assign(b, S.boss); S.boss = b;
+    updateHud();
+  }
+  b.phase = 'dying'; S.shots = []; sfx.win(); S.shake = 14;
+  $('banner').hidden = false;
+  await wait(90);
+  $('banner').hidden = true;
+  await say(b.outro);
+  S.coins += 15; S.bonus = 0; updateHud();
+  await say([['lou', 'happy', 'Nice work. You picked up [15] coins from the wreckage. Keep climbing.']]);
+  S.boss = null;
+  nextStep();
+}
+async function coinBolt() {
+  const b = S.boss, p = S.p, n = 8;
+  for (let i = 0; i < n; i++) { S.bolts.push({ x: p.x + 3, y: p.y + 3, t: 0, d: i * 3, tx: b.x, ty: b.y + 24 }); }
+  await wait(38);
+  b.hpLeft--; b.hurt = 18; S.shake = 8; sfx.hit(); burst(b.x, b.y + 24, '#ffe58a', 26, 3.2); updateHud();
+  await wait(26);
+}
+S.bolts = [];
+function hurtPlayer(fromAnswer) {
+  if (S.hearts <= 0) return;
+  S.hearts--; S.shake = 7; sfx.hit(); updateHud();
+  S.p.flash = 95; burst(S.p.x + 3, S.p.y + 4, '#ff5d6c', 12, 2);
+}
+async function dodgeRound(b) {
+  b.phase = 'dodge'; S.frozen = false; b.pattern = (b.pattern + 1) % 3; b.spawn = 0;
+  S.dodgeEnd = S.t + (S.easy ? 210 : 270) + b.n * 20;
+  showHint('Dodge! A dash makes you pass through shots.');
+  await new Promise(res => { S.dodgeDone = res; });
+  S.shots = []; S.frozen = true; b.phase = 'talk'; showHint('');
+  S.p.vx = 0;
+  await wait(14);
+}
+function shoot(o) { S.shots.push({ r: 3, life: 300, vx: 0, vy: 0, ay: 0, tele: 0, ...o }); }
+function aim(x, y, sp) { const dx = S.p.x + 3 - x, dy = S.p.y + 4 - y, l = Math.hypot(dx, dy) || 1; return { vx: dx / l * sp, vy: dy / l * sp }; }
+function bossPatterns(b) {
+  const s = b.spawn++, n = b.n, gap = Math.round([0, 46, 40, 37][n] * (S.easy ? 1.35 : 1));
+  if (b.pattern === 0) {           // shots lobbed down from above
+    if (s % gap === 0) { const x = S.p.x + 3 + (Math.random() - .5) * 60; shoot({ x: clamp(x, 8, 312), y: -6, vy: .9 + n * .2, ay: .02, kind: 'tag', tele: 34 }); }
+    if (n > 1 && s % (gap * 2) === gap) shoot({ x: Math.random() * 300 + 10, y: -6, vy: 1.2, ay: .02, kind: 'tag', tele: 30 });
+  } else if (b.pattern === 1) {    // shots aimed straight at Penny
+    if (s % (gap + 10) === 0) {
+      const a = aim(b.x - 20, b.y + 26, 1.25 + n * .2);
+      shoot({ x: b.x - 20, y: b.y + 26, ...a, kind: 'coin' });
+      if (n === 3) { const t = Math.atan2(a.vy, a.vx); [.4].forEach(d => shoot({ x: b.x - 20, y: b.y + 26, vx: Math.cos(t + d) * 1.8, vy: Math.sin(t + d) * 1.8, kind: 'coin' })); }
+    }
+  } else {                         // low sliders to jump over, and flame columns for the last boss
+    if (s % (gap + 22) === 0) shoot({ x: 326, y: 146, vx: -(1.3 + n * .25), kind: 'slide', r: 5 });
+    if (n >= 2 && s % (gap * 2) === 20) { const a = aim(b.x - 20, b.y + 26, 1.4); shoot({ x: b.x - 20, y: b.y + 26, ...a, kind: 'coin' }); }
+    if (n === 3 && s % 110 === 40) S.shots.push({ col: true, x: clamp(S.p.x + 3, 12, 308), tele: 44, life: 70, y: 0, vx: 0, vy: 0, ay: 0, r: 0, kind: 'col' });
+  }
+}
+function updateBoss() {
+  const p = S.p, b = S.boss;
+  if (p.flash > 0) p.flash--;
+  if (b.hurt > 0) b.hurt--;
+  b.y += ((b.phase === 'dodge' ? 34 : b.low) - b.y) * .1;
+  S.bolts = S.bolts.filter(o => { if (o.d > 0) { o.d--; return true; } o.t += .05; return o.t < 1; });
+  if (S.frozen) { readInput(); scarfStep(p); return; }
+  const inp = readInput();
+  stepPlayer(p, inp, S.room);
+  if (p.justJumped) { sfx.jump(); p.justJumped = false; }
+  if (p.justDashed) { sfx.dash(); p.justDashed = false; }
+  if (p.dashing) S.fx.push({ ghost: true, x: p.x, y: p.y, life: 12, face: p.face });
+  scarfStep(p);
+  if (b.phase === 'dodge') {
+    bossPatterns(b);
+    for (const s of S.shots) {
+      if (s.tele > 0) { s.tele--; continue; }
+      s.vy += s.ay; s.x += s.vx; s.y += s.vy; s.life--;
+      if (s.kind === 'tag' && s.y > 150) s.life = 0;
+      const hitW = s.kind === 'col' ? Math.abs(p.x + 3 - s.x) < 8 : Math.hypot(p.x + 3 - s.x, p.y + 4 - s.y) < s.r + 3;
+      if (hitW && !p.flash && !p.dashing) { hurtPlayer(); p.vy = -1.6; if (S.hearts <= 0) break; }
+    }
+    S.shots = S.shots.filter(s => s.life > 0 && s.x > -12 && s.x < 332 && s.y < 190);
+    if (S.t >= S.dodgeEnd || S.hearts <= 0) { const d = S.dodgeDone; S.dodgeDone = null; if (d) d(); }
+  }
+}
+
+/* ---------- Ending ---------- */
+async function ending() {
+  await wipeTo(() => {
+    S.mode = 'play'; loadRoom('camp3'); S.room.camp = 0; S.campDone = true; S.frozen = true; S.p.x = 19 * T - 14; S.p.y = 15 * T - 9;
+    $('place').textContent = 'The Summit';
+  });
+  await say([
+    ['penny', 'happy', "There it is. The whole grad fund, right where the dragon left it."],
+    ['lou', 'happy', "Told you. It was never about muscle."],
+    ['lou', 'neutral', "Know your {needs} and {wants}. {Budget} before you spend. {Save} early and let time work."],
+    ['penny', 'happy', "And when I get my first job?"],
+    ['lou', 'happy', "Then try {Paycheque mode}. Your first pay stub is a whole other mountain."]
+  ]);
+  const pct = S.tried ? Math.round(S.right / S.tried * 100) : 0;
+  const total = Math.round((S.piggy + S.coins) * 10) / 10;
+  $('endPct').textContent = pct + '%'; $('endRight').textContent = `${S.right} of ${S.tried} answers right`;
+  $('endCoins').textContent = total; $('endDeaths').textContent = S.deaths;
+  $('endRank').textContent = pct >= 85 ? 'Cheque Master' : pct >= 65 ? 'Budget Boss' : 'Rising Saver';
+  $('end').hidden = false; S.mode = 'end'; store.del(SAVE_KEY);
+}
+
+/* ---------- HUD ---------- */
+function updateHud() {
+  const inBoss = S.mode === 'boss' || !!S.boss;
+  $('hearts').hidden = !inBoss;
+  if (inBoss) { const total = baseHearts() + S.bonus; $('hearts').textContent = ''; for (let i = 0; i < total; i++) { const s = document.createElement('i'); if (i >= S.hearts) s.className = 'lost'; $('hearts').appendChild(s); } $('hearts').setAttribute('aria-label', `${S.hearts} hearts left`); }
+  $('coins').textContent = S.coins; $('piggy').textContent = S.piggy;
+}
+
+/* ---------- Drawing ---------- */
+function drawWorld() {
+  const r = S.room, camX = S.p ? S.p.x * .5 : 0;
+  px(0, 0, VW, VH, '#05060f');
+  drawBackdrop(r.biome, S.t, camX);
+  g.save(); g.translate(OX, OY);
+  if (r.id === 'cabin') { drawLamp(38, 144, S.t); drawCabin(132, 112); drawLou(208, 112, S.t); }
+  g.restore();
+  drawGround(S.terrain);
+  g.save(); g.translate(OX, OY);
+  drawCrumble(r, S.t);
+  if (r.camp || r.id === 'camp3') {
+    const cx = (r.camp || 20) * T + 12, fy = groundY(cx);
+    drawFire(cx, fy, S.t); drawLou(cx + 16, fy - 1, S.t);
+  }
+  r.coins.forEach(([cx, cy], i) => { if (!S.taken.has(i)) drawCoin(cx * T, cy * T, S.t); });
+  S.crystals.forEach(c => drawCrystal(c.x, c.y, S.t, c.cd <= 0));
+  if (S.boss) drawBoss();
+  S.fx.filter(f => f.ghost).forEach(f => { g.globalAlpha = f.life / 24; px(f.x, f.y, 6, 9, '#ff7fb2'); g.globalAlpha = 1; });
+  if (S.p) drawPenny(S.p, S.t, S.scarf);
+  if (S.boss) drawShots();
+  S.fx.filter(f => !f.ghost).forEach(f => px(f.x, f.y, 1.5, 1.5, f.c));
+  g.restore();
+  drawSnow();
+}
+function drawSnow() { S.snow.forEach(s => px(s.x, s.y, s.d, s.d, s.d > 1 ? '#fff' : '#b9c8ee')); }
+function groundY(x) { for (let ty = 0; ty < ROWS; ty++) if (S.room.tiles[ty * COLS + (x >> 3)] === SOLID) return ty * T; return H; }
+function drawBoss() {
+  const b = S.boss;
+  if (b.phase === 'dying') { g.globalAlpha = Math.max(0, 1 - b.dying / 80); b.dying++; if (b.dying % 6 === 0) burst(b.x + (Math.random() - .5) * 50, b.y + Math.random() * 60, '#ffe58a', 10, 2.4); }
+  const shakeX = b.hurt ? (S.t % 4 < 2 ? 2 : -2) : 0;
+  BOSS_ART[b.id](b.x + shakeX, b.y, S.t, b.hurt > 0 && S.t % 6 < 3);
+  g.globalAlpha = 1;
+  const w = 80, x = 232, y = b.y > 50 ? 66 : 24;
+  if (b.phase !== 'dying') {
+    px(x - 1, y - 1, w + 2, 6, '#160f1c'); px(x, y, w, 4, '#40303e');
+    px(x, y, Math.round(w * b.hpLeft / b.hp), 4, '#ff5d6c');
+    for (let i = 1; i < b.hp; i++) px(x + Math.round(w * i / b.hp), y, 1, 4, '#160f1c');
+  }
+  S.bolts.forEach(o => { if (o.d > 0) return; const k = o.t * o.t, ox = o.x + (o.tx - o.x) * k, oy = o.y + (o.ty - o.y) * k - Math.sin(o.t * 3.14) * 36; drawCoin(ox - 4, oy - 4, S.t); });
+}
+function drawShots() {
+  for (const s of S.shots) {
+    if (s.kind === 'col') {
+      if (s.tele > 0) { if (S.t % 8 < 4) px(s.x - 8, -OY, 16, H - 24 + OY, 'rgba(255,120,50,.24)'); px(s.x - 8, 150, 16, 2, '#ffa22e'); }
+      else { px(s.x - 8, -OY, 16, H - 24 + OY, '#ff7a2e'); px(s.x - 5, -OY, 10, H - 24 + OY, '#ffe07a'); }
+      continue;
+    }
+    if (s.tele > 0) { if (S.t % 8 < 5) { px(s.x - 1, 2, 3, 8, '#ff5d6c'); px(s.x - 1, 12, 3, 3, '#ff5d6c'); } continue; }
+    if (s.kind === 'tag') { px(s.x - 4, s.y - 5, 8, 10, '#ffe0a8'); px(s.x - 2, s.y - 7, 4, 2, '#c98a00'); px(s.x - 3, s.y - 2, 6, 1, '#b1302c'); px(s.x - 3, s.y + 1, 4, 1, '#b1302c'); }
+    else if (s.kind === 'slide') { disc(s.x, s.y, 5, '#c96fd8'); px(s.x - 4, s.y - 1, 8, 2, '#f2d3f7'); }
+    else { disc(s.x, s.y, 3, '#ffb12e'); px(s.x - 1, s.y - 2, 2, 2, '#fff2b0'); }
+  }
+}
+function drawTitle() {
+  px(0, 0, VW, VH, '#05060f');
+  drawBackdrop('night', S.t, S.t * .2 % 50);
+  const c = S.titleGround || (S.titleGround = bakeTerrain(buildRoom({ biome: 'night', b: [[0, 18, 7], [7, 17, 9], [16, 16, 10], [26, 17, 6], [32, 18, 8]] })));
+  g.save(); g.translate(OX, OY); drawLamp(38, 144, S.t); g.restore();
+  drawGround(c);
+  g.save(); g.translate(OX, OY);
+  drawFire(168, 128, S.t);
+  drawLou(182, 127, S.t);
+  drawPenny({ x: 142, y: 119, face: 1, dashes: 1, vx: 0, ground: true, sitting: true }, S.t, []);
+  g.restore();
+  drawSnow();
+}
+function drawWipe() {
+  if (!S.wipeDir) return;
+  S.wipe += .05;
+  const k = S.wipeDir > 0 ? S.wipe : 1 - S.wipe, r = (Math.hypot(VW, VH) / 2 + 8) * (1 - Math.min(1, k));
+  g.fillStyle = '#05060f';
+  for (let y = 0; y < VH; y += 4) { const dy = y - VH / 2, hw = Math.sqrt(Math.max(0, r * r - dy * dy)); g.fillRect(0, y, VW / 2 - hw, 4); g.fillRect(VW / 2 + hw, y, VW / 2 - hw + 1, 4); }
+  if (S.wipe >= 1) {
+    if (S.wipeDir > 0) { S.wipe = 0; const f = S.wipeMid; S.wipeMid = null; if (f) f(); }
+    else S.wipeDir = 0;
+  }
+}
+
+/* ---------- Main loop ---------- */
+let last = 0, acc = 0;
+function frame(now) {
+  requestAnimationFrame(frame);
+  if (S.mode === 'pay') return;
+  acc = Math.min(acc + (now - last) / (1000 / 60), 4); last = now;
+  while (acc >= 1) { acc--; tick(); }
+  render();
+}
+function tick() {
+  S.t++;
+  tickDialogue();
+  S.waiters = S.waiters.filter(w => { if (S.t >= w.end) { w.res(); return false; } return true; });
+  for (const s of S.snow) { s.y += s.s * .55; s.x += Math.sin(S.t * .01 + s.y * .05) * .2 - s.s * .3; if (s.y > VH) { s.y = -2; s.x = Math.random() * VW; } if (s.x < 0) s.x = VW; }
+  for (const f of S.fx) { f.life--; if (!f.ghost) { f.x += f.vx; f.y += f.vy; f.vy += .05; } }
+  S.fx = S.fx.filter(f => f.life > 0);
+  if (S.shake > 0) S.shake--;
+  if (S.wipeDir > 0 && S.wipe < 1) return;
+  if (S.mode === 'play') updatePlay();
+  else if (S.mode === 'boss') updateBoss();
+}
+function render() {
+  g.save();
+  if (S.shake > 0) g.translate(Math.round((Math.random() - .5) * Math.min(S.shake, 4)), Math.round((Math.random() - .5) * Math.min(S.shake, 4)));
+  if (S.mode === 'title') drawTitle(); else if (S.room) drawWorld();
+  g.restore();
+  drawWipe();
+}
+
+/* ---------- Layout and menus ---------- */
+function layout() {
+  const stage = $('stage'), narrow = innerWidth < 760 || innerHeight > innerWidth * 1.1;
+  document.body.classList.toggle('narrow', narrow);
+  let scale;
+  if (narrow) { scale = innerWidth / W; VW = W; VH = H; stage.style.width = '100%'; }
+  else { scale = Math.min(innerWidth / W, innerHeight / H); VW = Math.ceil(innerWidth / scale); VH = Math.ceil(innerHeight / scale); stage.style.width = ''; }
+  OX = Math.floor((VW - W) / 2); OY = Math.floor((VH - H) / 2);
+  if (cv.width !== VW || cv.height !== VH) { cv.width = VW; cv.height = VH; g.imageSmoothingEnabled = false; }
+  document.documentElement.style.setProperty('--u', scale + 'px');
+  if (S.mode !== 'pay') render();
+}
+
+function show(mode) {
+  S.mode = mode;
+  $('title').hidden = mode !== 'title';
+  $('stage').hidden = mode === 'pay'; $('pay').hidden = mode !== 'pay';
+  $('hud').hidden = mode === 'title' || mode === 'pay';
+  $('end').hidden = true;
+  document.body.classList.toggle('in-climb', mode !== 'title' && mode !== 'pay');
+  document.body.classList.toggle('paying', mode === 'pay');
+  if (mode === 'title') { const s = store.get(SAVE_KEY, null); $('btnContinue').hidden = !s; $('mainMenu').hidden = false; $('levelMenu').hidden = true; S.room = null; S.boss = null; showHint(''); }
+  if (mode === 'pay') { closeDialog(); renderPay(); scrollTo(0, 0); }
+}
+function goFull() { try { const f = document.documentElement.requestFullscreen; if (f) { const r = f.call(document.documentElement); if (r) r.catch(() => {}); } } catch (e) { /* fullscreen is optional */ } }
+function begin(saved) {
+  audio(); goFull();
+  Object.assign(S, { easy: false, step: 0, coins: 0, piggy: 0, bonus: 0, deaths: 0, right: 0, tried: 0, campDone: false, boss: null }, saved || {});
+  show('play'); S.room = S.room || null; S.frozen = true;
+  if (!S.room) { loadRoom('cabin'); }
+  runStep();
+}
+$('btnStart').onclick = () => { $('mainMenu').hidden = true; $('levelMenu').hidden = false; $('btnEasy').focus(); };
+$('btnLevelBack').onclick = () => { $('levelMenu').hidden = true; $('mainMenu').hidden = false; $('btnStart').focus(); };
+$('btnEasy').onclick = () => begin({ easy: true });
+$('btnHard').onclick = () => begin({ easy: false });
+$('btnFull').onclick = () => { if (document.fullscreenElement) document.exitFullscreen(); else goFull(); };
+$('btnKeys').onclick = () => { if (S.mode === 'play' && !S.frozen && !dlg.open) runScene(() => say(controlLines())); };
+$('toEasy').onclick = () => { S.easy = true; S.p.easy = true; S.p.dashes = 2; $('toEasy').hidden = true; showHint('Easy climb is on: 2 dashes and closer restarts.'); saveClimb(); };
+$('btnContinue').onclick = () => begin(store.get(SAVE_KEY, null));
+$('btnPay').onclick = () => show('pay');
+$('btnBack').onclick = () => show('title');
+$('btnMenu').onclick = () => { saveClimb(); location.reload(); };
+$('btnEndMenu').onclick = () => show('title');
+$('btnEndPay').onclick = () => show('pay');
+$('mute').onclick = () => setMuted(!muted);
+$('skip').onclick = () => { $('skip').hidden = true; if (!S.exitBusy) { S.exitBusy = true; nextStep(); } };
+setMuted(muted);
+addEventListener('resize', layout);
+show('title');
+layout();
+requestAnimationFrame(frame);
+
+</script>
+</body>
+</html>
