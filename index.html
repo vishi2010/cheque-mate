@@ -214,6 +214,11 @@ tr.sum th, tr.sum td { font-weight: 600; border-top: 2px solid #2b2019; }
   .result { font-size: 36px; }
 }
 @media (prefers-reduced-motion: reduce) { #portrait.bump, #caret, #banner { animation: none; } }
+.hero{display:flex;flex-direction:column;gap:calc(var(--u)*1.5);margin-bottom:calc(var(--u)*3)}
+.hero .row{display:flex;gap:8px}.hero .row button{flex:1;text-align:center}
+.hero button.on{border-color:var(--gold);color:#fff;background:var(--edge)}
+.hero input{min-height:44px;padding:.4em 1em;background:var(--panel);color:var(--ink);border:2px solid var(--edge);font-weight:700;font-size:max(15px,calc(var(--u)*5.2))}
+.hero label{color:var(--ink2);font-size:.8em}
 </style>
 </head>
 <body>
@@ -255,6 +260,11 @@ tr.sum th, tr.sum td { font-weight: 600; border-top: 2px solid #2b2019; }
     <div id="title" class="over">
       <h1>Cheque<span>-Mate</span></h1>
       <p class="tag">Money made Simple</p>
+      <div class="menu hero" id="heroMenu">
+        <label>Your hiker</label>
+        <div class="row"><button id="hGirl" type="button">Girl</button><button id="hBoy" type="button">Boy</button></div>
+        <input id="hName" type="text" maxlength="12" autocomplete="off" aria-label="Your hiker's name" placeholder="Type a name">
+      </div>
       <div class="menu" id="mainMenu">
         <button id="btnContinue" type="button" hidden>Continue the climb</button>
         <button id="btnStart" type="button">Elementary mode<small>Climb Mount Moolah and beat three money monsters</small></button>
@@ -1039,7 +1049,10 @@ function drawCabin(x, y) {
 
 // Penny: a small hiker with copper hair, a green toque, and a long scarf.
 // The scarf is gold when a dash is ready and pale blue when it is spent.
+const HERO = { g: 'girl', name: 'Penny' };
 function drawPenny(p, t, scarf) {
+  const B = HERO.g === 'boy';
+  const JK = B ? '#3b6fd0' : '#2f8f6a', JD = B ? '#274e9a' : '#226e52', HT = B ? '#c8452f' : '#1f9a78', HT2 = B ? '#ec6a50' : '#33c79c', HR = B ? '#6b4a2a' : '#c8622c', HR2 = B ? '#6b4a2a' : '#d8884e';
   const x = Math.round(p.x), y = Math.round(p.y), f = p.face;
   const col = p.dashes > 0 ? '#ffc93c' : '#7fc6ff';
   for (let i = scarf.length - 1; i >= 0; i--) {
@@ -1058,11 +1071,11 @@ function drawPenny(p, t, scarf) {
     const l = [0, 1, 0, -1][step];
     px(bx + 1 + l, y + 6, 2, 2, leg); px(bx + 3 - l, y + 6, 2, 2, leg); px(bx + 1 + l, y + 8, 2, 1, boot); px(bx + 3 - l, y + 8, 2, 1, boot);
   }
-  px(bx, by + 3, 6, 4, '#2f8f6a'); px(bx + (f > 0 ? 0 : 5), by + 3, 1, 4, '#226e52'); px(bx + 1, by + 6, 4, 1, '#226e52');
-  px(bx, by - 1, 6, 4, '#d8884e'); px(bx - (f > 0 ? 1 : -6), by, 1, 4, '#c8622c'); px(bx + (f > 0 ? 0 : 5), by + 1, 1, 3, '#c8622c');
+  px(bx, by + 3, 6, 4, JK); px(bx + (f > 0 ? 0 : 5), by + 3, 1, 4, JD); px(bx + 1, by + 6, 4, 1, JD);
+  px(bx, by - 1, 6, 4, HR2); if (!B) px(bx - (f > 0 ? 1 : -6), by, 1, 4, HR); px(bx + (f > 0 ? 0 : 5), by + 1, 1, B ? 2 : 3, HR);
   px(bx + (f > 0 ? 1 : 0), by, 5, 3, '#ffd9b0');
   px(bx + (f > 0 ? 4 : 1), by + 1, 1, 1, '#2a1a26');
-  px(bx - 1, by - 2, 8, 2, '#1f9a78'); px(bx, by - 3, 6, 1, '#33c79c'); px(bx + 2, by - 4, 2, 1, '#fff');
+  px(bx - 1, by - 2, 8, 2, HT); px(bx, by - 3, 6, 1, HT2); px(bx + 2, by - 4, 2, 1, '#fff');
   px(bx, by + 2, 6, 1, col);
 }
 
@@ -1485,13 +1498,22 @@ function buildChars(text) {
   }
   return out;
 }
+const _pp = PORTRAIT.penny;
+PORTRAIT.penny = m => {
+  let v = _pp(m);
+  if (HERO.g === 'boy') {
+    v = v.replace(/<path d="M28 110q-10 60[^>]*\/>/, '').replace(/#2f8f6a/g, '#3b6fd0').replace(/#123c30/g, '#172a55').replace(/#d8743a/g, '#6b4a2a').replace(/#5a2510/g, '#2a1a0c')
+      .replace(/#1f9a78/g, '#c8452f').replace(/#33c79c/g, '#ec6a50').replace(/#0c4a3a/g, '#5a1a10');
+  }
+  return v;
+};
 function showLine(who, mood, text) {
   const sp = SPEAKERS[who];
   document.body.classList.add('dlg-on');
   $('dialog').hidden = false; dlg.open = true; document.body.classList.remove('asking');
   $('dialog').dataset.side = sp.side;
   $('portrait').innerHTML = PORTRAIT[who](mood);
-  $('who').textContent = sp.name;
+  $('who').textContent = who === 'penny' ? HERO.name : sp.name;
   $('portrait').classList.remove('bump'); void $('portrait').offsetWidth; $('portrait').classList.add('bump');
   const line = $('line'); line.textContent = ''; line.setAttribute('aria-label', text.replace(/[{}\[\]]/g, ''));
   dlg.text = buildChars(text).map(c => {
@@ -1991,6 +2013,12 @@ function begin(saved) {
   if (!S.room) { loadRoom('cabin'); }
   runStep();
 }
+function setHero(g) { HERO.g = g; $('hGirl').classList.toggle('on', g === 'girl'); $('hBoy').classList.toggle('on', g === 'boy'); }
+function saveHero() { const n = $('hName').value.trim(); HERO.name = n || (HERO.g === 'boy' ? 'Sam' : 'Penny'); store.set('cm-hero', { g: HERO.g, name: n }); }
+{ const h = store.get('cm-hero', null); if (h) { HERO.g = h.g === 'boy' ? 'boy' : 'girl'; $('hName').value = h.name || ''; } setHero(HERO.g); saveHero(); }
+$('hGirl').onclick = () => { setHero('girl'); saveHero(); };
+$('hBoy').onclick = () => { setHero('boy'); saveHero(); };
+$('hName').oninput = saveHero;
 $('btnStart').onclick = () => { $('mainMenu').hidden = true; $('levelMenu').hidden = false; $('btnEasy').focus(); };
 $('btnLevelBack').onclick = () => { $('levelMenu').hidden = true; $('mainMenu').hidden = false; $('btnStart').focus(); };
 $('btnEasy').onclick = () => begin({ easy: true });
