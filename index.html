@@ -1667,7 +1667,7 @@ function updatePlay() {
   });
 
   if (S.introPending && !S.wipeDir) { S.introPending = false; runScene(() => say([...INTRO, ...controlLines()])); return; }
-  if (S.easy && p.ground && !p.dashing) {
+  if (S.easy && p.ground && !p.dashing && !p.dead && !touchesSpike({ x: p.x - T, y: p.y, w: p.w + 2 * T, h: p.h }, r)) {
     const ty = Math.floor((p.y + p.h) / T);
     if (tileAt(r, Math.floor(p.x / T), ty) === SOLID && tileAt(r, Math.floor((p.x + p.w - 1) / T), ty) === SOLID) S.safe = { x: p.x, y: p.y };
   }
