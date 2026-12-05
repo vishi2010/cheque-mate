@@ -219,6 +219,9 @@ tr.sum th, tr.sum td { font-weight: 600; border-top: 2px solid #2b2019; }
 .hero button.on{border-color:var(--gold);color:#fff;background:var(--edge)}
 .hero input{min-height:44px;padding:.4em 1em;background:var(--panel);color:var(--ink);border:2px solid var(--edge);font-weight:700;font-size:max(15px,calc(var(--u)*5.2))}
 .hero label{color:var(--ink2);font-size:.8em}
+#title .plays{margin:calc(var(--u)*-3) 0 calc(var(--u)*4);color:var(--ink2);font-size:max(13px,calc(var(--u)*4.4))}
+#title .plays b{color:var(--gold);font-family:var(--mono)}
+.narrow #title .plays{margin:-6px 0 12px}
 </style>
 </head>
 <body>
@@ -260,6 +263,7 @@ tr.sum th, tr.sum td { font-weight: 600; border-top: 2px solid #2b2019; }
     <div id="title" class="over">
       <h1>Cheque<span>-Mate</span></h1>
       <p class="tag">Money made Simple</p>
+      <p class="plays" id="plays" hidden></p>
       <div class="menu hero" id="heroMenu">
         <label>Your hiker</label>
         <div class="row"><button id="hGirl" type="button">Girl</button><button id="hBoy" type="button">Boy</button></div>
@@ -2021,8 +2025,13 @@ $('hBoy').onclick = () => { setHero('boy'); saveHero(); };
 $('hName').oninput = saveHero;
 $('btnStart').onclick = () => { $('mainMenu').hidden = true; $('levelMenu').hidden = false; $('btnEasy').focus(); };
 $('btnLevelBack').onclick = () => { $('levelMenu').hidden = true; $('mainMenu').hidden = false; $('btnStart').focus(); };
-$('btnEasy').onclick = () => begin({ easy: true });
-$('btnHard').onclick = () => begin({ easy: false });
+const PLAYS_START = 63, PLAYS_URL = 'https://abacus.jasoncameron.dev';
+function showPlays(n) { const el = $('plays'); el.innerHTML = `Played <b>${(PLAYS_START + n).toLocaleString('en-CA')}</b> times`; el.hidden = false; }
+function loadPlays() { fetch(`${PLAYS_URL}/get/cheque-mate-game/plays`).then(r => r.ok ? r.json() : { value: 0 }).then(d => showPlays(d.value || 0)).catch(() => {}); }
+function countPlay() { fetch(`${PLAYS_URL}/hit/cheque-mate-game/plays`).then(r => r.json()).then(d => showPlays(d.value || 0)).catch(() => {}); }
+loadPlays();
+$('btnEasy').onclick = () => { countPlay(); begin({ easy: true }); };
+$('btnHard').onclick = () => { countPlay(); begin({ easy: false }); };
 $('btnFull').onclick = () => { if (document.fullscreenElement) document.exitFullscreen(); else goFull(); };
 $('btnKeys').onclick = () => { if (S.mode === 'play' && !S.frozen && !dlg.open) runScene(() => say(controlLines())); };
 $('toEasy').onclick = () => { S.easy = true; S.p.easy = true; S.p.dashes = 2; $('toEasy').hidden = true; showHint('Easy climb is on: 2 dashes and closer restarts.'); saveClimb(); };
