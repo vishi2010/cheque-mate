@@ -2025,10 +2025,10 @@ $('hBoy').onclick = () => { setHero('boy'); saveHero(); };
 $('hName').oninput = saveHero;
 $('btnStart').onclick = () => { $('mainMenu').hidden = true; $('levelMenu').hidden = false; $('btnEasy').focus(); };
 $('btnLevelBack').onclick = () => { $('levelMenu').hidden = true; $('mainMenu').hidden = false; $('btnStart').focus(); };
-const PLAYS_START = 63, PLAYS_URL = 'https://abacus.jasoncameron.dev';
+const PLAYS_START = 68, PLAYS_URL = 'https://abacus.jasoncameron.dev';
 function showPlays(n) { const el = $('plays'); el.innerHTML = `Played <b>${(PLAYS_START + n).toLocaleString('en-CA')}</b> times`; el.hidden = false; }
-function loadPlays() { fetch(`${PLAYS_URL}/get/cheque-mate-game/plays`).then(r => r.ok ? r.json() : { value: 0 }).then(d => showPlays(d.value || 0)).catch(() => {}); }
-function countPlay() { fetch(`${PLAYS_URL}/hit/cheque-mate-game/plays`).then(r => r.json()).then(d => showPlays(d.value || 0)).catch(() => {}); }
+function loadPlays() { fetch(`${PLAYS_URL}/get/cheque-mate-game/plays-v2`).then(r => r.ok ? r.json() : { value: 0 }).then(d => showPlays(d.value || 0)).catch(() => {}); }
+function countPlay() { fetch(`${PLAYS_URL}/hit/cheque-mate-game/plays-v2`).then(r => r.json()).then(d => showPlays(d.value || 0)).catch(() => {}); }
 loadPlays();
 $('btnEasy').onclick = () => { countPlay(); begin({ easy: true }); };
 $('btnHard').onclick = () => { countPlay(); begin({ easy: false }); };
